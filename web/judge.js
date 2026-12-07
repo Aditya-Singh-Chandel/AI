@@ -15,14 +15,14 @@ async function action(fn){
 function api(path){return "/api/"+session.room+"/"+path;}
 function calculate(){return call(api("quote"),{lines:[{product:0,units:15},{product:1,units:quantity}]});}
 async function reset(){
-  session=await call("/api/rooms",{});unmountTrip($("trip"));quantity=10;travelSettings.extra=0;travelSettings.budget=null;decision="";readout="";$("status").textContent="";
+  session=await call("/api/rooms",{});unmountTrip($("trip"));quantity=10;travelSettings.first=0;travelSettings.extra=0;travelSettings.budget=null;decision="";readout="";$("status").textContent="";
   quote=await calculate();baseline=quote;$("district").href="/shortages.html#"+session.room;
 }
 function draw(){
   document.documentElement.lang=hi?"hi":"en";$("language").textContent=hi?"English":"हिन्दी";
   document.querySelectorAll("[data-en]").forEach(e=>e.textContent=hi?e.dataset.hi:e.dataset.en);
   $("preview").src="/synthetic-label-"+$("label").value+"mg.png";$("count").textContent=quantity;
-  for(const id of ["reset","yes","no","more","receipt","read","label"])$(id).disabled=busy||(!quote&&id!=="reset");
+  for(const id of ["reset","counterPlanner","yes","no","more","receipt","read","label"])$(id).disabled=busy||(!quote&&id!=="reset");
   for(const id of ["yes","no"])$(id).disabled=busy||!quote||!!decision;
   $("more").disabled=busy||!quote||quantity===11;
   $("reading").textContent=readout;
@@ -56,6 +56,11 @@ async function respond(available){
   $("status").textContent=t("Demo reply saved. Both baskets have been recalculated.","डेमो उत्तर सहेजा गया। दोनों कीमतें फिर से निकाली गईं।");
 }
 $("editQuantity").onsubmit=e=>{e.preventDefault();const next=Number($("units").value);action(async()=>{quantity=next;quote=await calculate();});};
+$("counterPlanner").onclick=()=>{
+  sessionStorage.setItem("counterHandoff",JSON.stringify({room:session.room,
+    lines:[{product:0,units:15},{product:1,units:quantity}],travelSettings}));
+  location.assign("/counter.html");
+};
 $("yes").onclick=()=>action(()=>respond(true));$("no").onclick=()=>action(()=>respond(false));
 $("more").onclick=()=>action(async()=>{quantity=11;quote=await calculate();});$("reset").onclick=()=>action(reset);
 $("language").onclick=()=>{hi=!hi;localStorage.lang=hi?"hi":"en";draw();};

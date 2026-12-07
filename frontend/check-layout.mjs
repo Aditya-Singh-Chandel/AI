@@ -34,13 +34,32 @@ try {
       await page.addInitScript(lang => {localStorage.lang = lang;}, lang);
       const check = name => inspect(page, [width,lang,name].join(" "));
       await page.goto(base);
+      await page.locator("#medicineQuery").waitFor();
+      assert.equal(await page.locator(".medicineRow").count(),0);
+      assert.doesNotMatch(await page.locator("body").innerText(),/paracetamol|cetirizine|पैरासिटामोल|सेटिरिज़िन/i);
+      await check("new visitor homepage");
+      if(lang==="hi" && width===390 && process.env.DAWAGHAR_HOME_SCREENSHOT)
+        await page.screenshot({path:process.env.DAWAGHAR_HOME_SCREENSHOT});
+      await page.locator("#medicineQuery").fill("atorvastatin 10mg");
+      await page.locator(".medicineRow").filter({hasText:"#266"}).click();
+      await page.locator(".availability input").fill("226010");
+      await page.locator(".availability button").click();
+      await page.locator(".availability [aria-live] > *").first().waitFor();
+      await check("personal medicine search");
+      await page.goto(base+'/?example=1');
       await page.locator("#sample").waitFor();
       await check("finder");
+      await page.locator("#search").fill("पैरासिटामोल ५०० मि.ग्रा.");
+      assert.equal(await page.locator("#matches [data-add]").count(), 1);
+      await page.locator("#search").fill("Paracetamol 50 mg");
+      assert.equal(await page.locator("#matches [data-add]").count(), 0);
       await page.locator("#sample").click();
       await page.locator(".decision h3").waitFor();
       await check("basket");
       await page.locator("#schemes").click();
       await page.locator("#officialRows").waitFor();
+      await page.locator("#official").fill("पैरासिटामोल ५०० मि.ग्रा.");
+      await page.locator("#officialRows .entry").filter({hasText:"#23"}).waitFor();
       await check("programmes");
       await page.locator("#close").click();
       for (const tool of ["scan","strip"]) {
@@ -61,6 +80,33 @@ try {
         }
         await page.locator("#close").click();
       }
+      await page.locator("[data-first]").fill("16");
+      await page.locator("[data-extra]").fill("12");
+      await page.locator("[data-budget]").fill("70");
+      await page.waitForFunction(()=>document.querySelector(".decision strong")?.textContent.includes("₹6"));
+      await page.locator(".summary button").filter({hasText:/public counter|सरकारी केंद्र/}).click();
+      const form=page.locator(".counterForm");
+      assert.equal(await form.locator("[name=first]").inputValue(),"16");
+      assert.equal(await form.locator("[name=extra]").inputValue(),"12");
+      await form.locator(".counterRow input").nth(1).fill("5");
+      for(const [field,value] of Object.entries({charge:"0",first:"16",extra:"12",counterFare:"8"}))
+        await form.locator("[name="+field+"]").fill(value);
+      await form.locator(".primary").click();
+      await page.locator(".comparisonDelta").filter({hasText:"₹10"}).waitFor();
+      assert.equal(await page.locator(".routeAmount").last().textContent(),"₹66");
+      const downloaded=page.waitForEvent("download");
+      await page.locator(".routeCard button").last().click();
+      const stream=await (await downloaded).createReadStream();
+      const chunks=[];
+      for await(const chunk of stream)chunks.push(chunk);
+      assert.match(Buffer.concat(chunks).toString("utf8"), /₹66/);
+      await check("public counter comparison");
+      if(lang==="hi" && width===390 && process.env.DAWAGHAR_COUNTER_SCREENSHOT)
+        await page.locator(".comparisonDelta").locator("..").screenshot({path:process.env.DAWAGHAR_COUNTER_SCREENSHOT});
+      await form.locator("[name=counterFare]").fill("50");
+      assert.equal(await page.locator(".routeAmount").count(),0,"Changing fare invalidates the old comparison");
+      await page.goBack();
+      await page.locator(".decision h3").waitFor();
       const desk = await page.locator("#desk").getAttribute("href");
       await page.goto(base + desk);
       await page.locator("#main h1").waitFor();
@@ -83,6 +129,11 @@ try {
       await page.goto(base + "/partners.html");
       await page.locator("#content button").first().waitFor();
       await check("partners");
+      await page.locator("[name=pin]").fill("226010");
+      await page.locator("#finder select").selectOption("4");
+      await page.locator("#language").click();
+      assert.equal(await page.locator("[name=pin]").inputValue(),"226010");
+      assert.equal(await page.locator("#finder select").inputValue(),"4");
       assert.deepEqual(errors, []);
       await page.close();
     }

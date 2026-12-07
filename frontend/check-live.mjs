@@ -22,7 +22,6 @@ try {
     await page.locator("#publicLink").click();
     const snapshot=await page.evaluate(async()=>(await fetch("/pmbjp.json")).json());
     source=snapshot.source; product=snapshot.products.find(p=>p.code==="23");
-    await page.locator("#officialRows .entry").first().waitFor();
     await page.locator("#official").fill(product.name);
     await page.locator("#officialRows .entry").filter({hasText:"#23"}).waitFor();
     return snapshot.products.length+" records; "+product.name+", "+product.pack+"; "+snapshot.as_of;
@@ -30,6 +29,7 @@ try {
   await check("Hindi catalogue and facility selector",async()=>{
     await page.locator("#language").click();
     assert.equal(await page.locator("html").getAttribute("lang"),"hi");
+    await page.locator("#official").fill("पैरासिटामोल ५०० मि.ग्रा.");
     await page.locator("#officialRows .entry").first().waitFor();
     const facility=page.locator("select").last();
     await facility.selectOption("CHC");

@@ -24,6 +24,12 @@ DawaGhar helps a citizen decide where to take a prescription. It reads medicine 
 
 **The sentence to remember:** “For a confirmed prescription, we calculate what the whole trip costs, show the stock evidence behind it, and let the citizen decide whether an extra stop is worthwhile.”
 
+### Compare a confirmed public-counter pickup
+
+From the homepage footer, open **Try a sample prescription** and choose the two-line sample and choose **Compare a public counter pickup** beneath the pharmacy summary. The partner finder also opens the planner with the selected PIN and quantities. A direct visit to `/counter.html` uses participating-shop observations. Enter only quantities confirmed by the counter and its total charge. The planner calculates both routes from one inventory snapshot, rounds the remaining tablets to whole packs and includes your fares. Each route has a downloadable pickup slip in the selected language.
+
+In a fresh sample session, use ₹16 for a pharmacy return trip, ₹12 per additional pharmacy, ₹8 to add the counter and ₹0 counter charge. The pharmacy-only route costs ₹76. Collecting four of the fifteen paracetamol tablets at the counter still leaves eleven to buy in ten-tablet packs, so the combined trip costs ₹84. Collecting five leaves ten to buy and brings the trip down to ₹66. These figures describe the fictional example. The public facility directory is a place to ask about availability.
+
 ## 1. Run it yourself
 
 **On your existing laptop.** Open Edge or Chrome and visit **http://127.0.0.1:8766/judge.html**. If the walkthrough loads and shows two totals, the server is already running. If it cannot connect, open PowerShell, enter the following two commands and leave the terminal open.
@@ -81,7 +87,7 @@ The synthetic prescription requests **15 paracetamol tablets and 10 cetirizine t
 
 **Cheapest medicine total:** two paracetamol packs from Gomti Care plus one cetirizine pack from the Kendra cost ₹36 + ₹12 = **₹48**. This uses two shops. The cheapest complete one-stop total is initially **₹76**.
 
-**Include the citizen’s travel assumption:** with ₹12 per additional stop, the split plan costs ₹48 + ₹12 = **₹60**. A ₹60 budget covers it exactly. The app excludes the common cost of the first trip. Distance values in the rehearsal are illustrative. The model does not estimate actual bus fares, walking routes or travel time.
+**Include the citizen’s travel assumption:** with ₹12 per additional stop, the split plan costs ₹48 + ₹12 = **₹60**. A ₹60 budget covers it exactly. This example uses ₹0 for the first return fare. Entering a return fare adds it to both trips and to the cash needed. Distance values in the rehearsal are illustrative. The model does not estimate actual bus fares, walking routes or travel time.
 
 **Confirm at Gomti Care:** the complete one-stop basket becomes ₹36 + ₹20 = **₹56**. It leaves ₹4 of the budget. The split basket still costs ₹60 including travel. Before confirmation the break-even extra fare was ₹76 − ₹48 = **₹28**. After confirmation it is ₹56 − ₹48 = **₹8**. At exactly the break-even fare the app chooses fewer stops.
 

@@ -45,6 +45,108 @@ class PilotTests(unittest.TestCase):
         visible=self.client.get(path+"/nearby",params=query).json()
         self.assertEqual([r["name"] for r in visible],["Second fixture"])
         self.assertEqual(visible[0]["status"],"unknown")
+    def test_personal_medicine_lists_and_logout(self):
+        other = TestClient(app.app)
+        path = "/citizen-api"
+        credentials = {"username": "account-a", "password": "fixture-password"}
+        self.assertEqual(self.client.post(path+"/register", json=credentials).status_code, 201)
+        first = self.client.post(path+"/medicines", json={"code":"266","name":"ignored"}).json()["medicines"][0]
+        self.assertEqual(first["name"], "Atorvastatin Tablets IP 10mg")
+        raw = {"name":"Example pack as written"}
+        self.client.post(path+"/medicines", json=raw).raise_for_status()
+        self.assertEqual(len(self.client.post(path+"/medicines",json=raw).json()["medicines"]),2)
+        self.assertEqual(other.post(path+"/medicines",json=raw).status_code,401)
+        other.post(path+"/register",json={**credentials,"username":"account-b"}).raise_for_status()
+        self.assertEqual(other.delete(path+f"/medicines/{first['id']}").json()["medicines"],[])
+        cookie = self.client.cookies.get("dg_session")
+        self.client.post(path+"/logout").raise_for_status()
+        self.assertIsNone(self.client.get(path+"/me",headers={"Cookie":"dg_session="+cookie}).json()["username"])
+        self.assertEqual(len(self.client.post(path+"/login",json=credentials).json()["medicines"]),2)
+        self.assertEqual(other.get(path+"/me").json()["medicines"],[])
+
+    def test_dummy_login_separates_visitors(self):
+        with patch.dict(os.environ, {"DAWAGHAR_DEMO_ID":"judge","DAWAGHAR_DEMO_PASSWORD":"example-password"}):
+            login = {"username":"judge","password":"example-password"}
+            first = self.client.post("/citizen-api/login", json=login)
+            self.assertIn("HttpOnly",first.headers["set-cookie"])
+            self.assertTrue(first.json()["demo"])
+            params = {"sample":"true","pin":"226010","code":"266"}
+            demo_stock = self.client.get("/citizen-api/nearby",params=params).json()
+            self.assertEqual(demo_stock,TestClient(app.app).get("/citizen-api/nearby",params=params).json())
+            self.assertTrue(all(not s.get("sample") for s in demo_stock))
+            self.assertEqual(first.json()["medicines"],[])
+            self.client.post("/citizen-api/medicines",json={"code":"266","name":"as written"}).raise_for_status()
+            second = TestClient(app.app)
+            self.assertEqual(second.post("/citizen-api/login",json=login).json()["medicines"],[])
+            self.assertEqual(len(self.client.get("/citizen-api/me").json()["medicines"]),1)
+            self.assertEqual(second.post("/citizen-api/login",json={**login,"password":"bad-password"}).status_code,401)
+
+    def test_prescription_brand_and_strength_lookup(self):
+        def search(q):
+            return self.client.get("/citizen-api/references",params={"q":q}).json()
+        azopt = search("G. Azopt 5 mg")
+        self.assertFalse(azopt["matches"])
+        self.assertTrue(any("Azopt" in r["name"] for r in azopt["name_only"]))
+        self.assertTrue(any("Combigan" in r["name"] for r in search("G. Combigan 2 mg")["matches"]))
+        xalatan = search("G. Xalatan 0.005%")["matches"][0]
+        self.assertIn("0.005%",xalatan["composition"])
+        self.assertEqual(search("Xalatan 0.005 mg")["matches"],[])
+        self.assertFalse(search("G. Azort 5")["matches"])
+        self.client.post("/citizen-api/register",json={"username":"rx-citizen","password":"example-password"}).raise_for_status()
+        saved = self.client.post("/citizen-api/medicines",json=xalatan).json()["medicines"]
+        self.assertEqual(saved[0]["reference"],xalatan["reference"])
+        self.assertEqual(saved[0]["composition"],xalatan["composition"])
+
+    def test_up_directory_and_official_prices(self):
+        from references import CENTRES, PINS
+        self.assertEqual(len(self.client.get("/citizen-api/districts").json()),75)
+        self.assertGreaterEqual(len(CENTRES),4585)
+        self.assertGreaterEqual(len(self.client.get("/citizen-api/districts/Lucknow").json()["centres"]),397)
+        for pin in ("226010","226002","221001"):
+            data=self.client.get("/citizen-api/directory/"+pin).json()
+            self.assertGreater(data["same_pin"],0)
+            self.assertEqual(data["centres"][0]["pin"],pin)
+            self.assertNotIn("status",data["centres"][0])
+        exact={r["pin"] for r in CENTRES}
+        pin=next(p for p,v in PINS.items() if p not in exact and v["point"])
+        nearby=self.client.get("/citizen-api/directory/"+pin).json()
+        self.assertEqual(nearby["same_pin"],0)
+        self.assertTrue(nearby["centres"])
+        self.assertTrue(all(c["km"] is not None and c["pin"]!=pin for c in nearby["centres"]))
+        self.assertFalse(self.client.get("/citizen-api/directory/110001").json()["known"])
+        self.assertEqual(self.client.get("/citizen-api/directory/123").status_code,422)
+        packs=self.client.get("/citizen-api/packs").json()["products"]
+        self.assertGreaterEqual(len(packs),2453)
+        self.assertEqual(next(p for p in packs if p["code"]=="266")["mrp"],908)
+        req=dict(pin="226002",lines=[dict(product=1,units=15,supplied=8)],counter_charge=10000,
+                 first_fare=0,extra_fare=0,counter_fare=2000)
+        ref=self.client.post("/api/counter-plan",json=req).json()["reference"]
+        self.assertEqual(ref["all"]["amount"],1136)
+        self.assertEqual(ref["remaining"]["amount"],568)
+
+    def test_catalogue_pack_observations(self):
+        from partners import invite
+        headers = {"X-Partner": invite(app.connect)}
+        profile = dict(name="Pack fixture",address="Example lane",pin="226011",phone="+919001112222",
+                       latitude=26.8,longitude=81.0,opted_in=True)
+        self.client.post("/partner-api/profile",json=profile,headers=headers).raise_for_status()
+        observation = {"code":"266","packs":5,"price":1650,"revision":0}
+        params = {"pin":profile["pin"],"code":"266"}
+        def lookup():
+            return self.client.get("/citizen-api/nearby",params=params).json()
+        self.assertEqual(lookup()[0]["status"],"unconfirmed")
+        self.assertEqual(self.client.post("/citizen-api/stock",json=observation).status_code,403)
+        self.client.post("/citizen-api/stock",json=observation,headers=headers).raise_for_status()
+        self.assertEqual(lookup()[0]["price"],1650)
+        self.assertEqual(self.client.post("/citizen-api/stock",json=observation,headers=headers).status_code,409)
+        with closing(app.connect()) as db, db:
+            db.execute("UPDATE catalogue_stock SET observed=0 WHERE code='266'")
+        self.assertIsNone(lookup()[0]["price"])
+        self.client.post("/citizen-api/stock",json={**observation,"packs":0,"revision":1},headers=headers).raise_for_status()
+        self.assertEqual(lookup()[0]["status"],"sold_out")
+        self.client.post("/partner-api/profile",json={**profile,"opted_in":False},headers=headers).raise_for_status()
+        self.assertEqual(lookup(),[])
+
     def setUp(self):
         self.client = TestClient(app.app)
         self.session = self.client.post("/api/rooms").json()
@@ -65,6 +167,67 @@ class PilotTests(unittest.TestCase):
         self.assertEqual(quote["cheapest"]["total"],4800)
         self.assertEqual(quote["cheapest"]["allocation"],[0,1])
         self.assertFalse(quote["stores"][0]["complete"])
+
+    def test_quote_slip_has_time_and_localised_presentations(self):
+        quote = self.quote()
+        self.assertGreater(quote["quoted_at"], 0)
+        self.assertEqual(quote["stores"][0]["lines"][0]["presentation_hi"], "पैरासिटामोल 500 mg")
+
+    def test_counter_trip_pack_threshold_and_fares(self):
+        data = dict(room=self.session["room"], first_fare=1600, extra_fare=1200,
+                    counter_charge=0, counter_fare=800,
+                    lines=[dict(product=0, units=15, supplied=4), dict(product=1, units=10, supplied=0)])
+        def compare():
+            response = self.client.post("/api/counter-plan", json=data)
+            response.raise_for_status()
+            return response.json()
+        initial = compare()
+        self.assertEqual(initial["pharmacy"]["total"], 7600)
+        self.assertEqual(initial["combined"]["total"], 8400)
+        data["lines"][0]["supplied"] = 5
+        result = compare()
+        self.assertEqual(result["combined"]["total"], 6600)
+        self.assertEqual(result["remaining"][0]["units"], 10)
+        data["counter_charge"] = 75
+        data["lines"][0]["supplied"] = 15
+        data["lines"][1]["supplied"] = 10
+        complete = compare()["combined"]
+        self.assertEqual((complete["total"], complete["stops"]), (875, []))
+        data["lines"][0]["supplied"] = 16
+        self.assertEqual(self.client.post("/api/counter-plan", json=data).status_code, 422)
+        data["lines"][0]["supplied"] = 0
+        data["pin"] = "226010"
+        self.assertEqual(self.client.post("/api/counter-plan", json=data).status_code, 422)
+        del data["room"]
+        self.assertIsNone(compare()["combined"])
+
+    def test_partner_counter_and_call_list_use_shared_reports_only(self):
+        from partners import invite
+        from time import time
+        headers = {"X-Partner": invite(app.connect)}
+        profile = dict(name="Shared fixture", address="Example street", pin="226010", phone="+919000000000",
+                       latitude=26.85, longitude=81.01, opted_in=True)
+        self.client.post("/partner-api/profile", json=profile, headers=headers).raise_for_status()
+        content = "product_id,tablets_per_pack,packs_available,pack_price_inr\n0,10,1,18.75"
+        self.client.post("/partner-api/inventory", json=dict(csv_text=content,revision=0), headers=headers).raise_for_status()
+        query = dict(pin="226010", items=self.lines, include_call_list=True)
+        def calls():
+            return self.client.post("/partner-api/trip", json=query).json()["calls"]
+        self.assertEqual([line["status"] for line in calls()[0]["lines"]], ["insufficient", "unknown"])
+        req = dict(pin="226010", first_fare=100, extra_fare=500, counter_fare=250, counter_charge=99,
+                   lines=[dict(product=0,units=15,supplied=5),dict(product=1,units=10,supplied=10)])
+        def compare():
+            return self.client.post("/api/counter-plan", json=req).json()
+        result = compare()
+        self.assertIsNone(result["pharmacy"])
+        self.assertEqual(result["combined"]["total"], 2324)
+        with closing(app.connect()) as db, db:
+            db.execute("UPDATE partner_stock SET observed=? WHERE shop=(SELECT id FROM partners WHERE name=?)",
+                       (time()-43201,profile["name"]))
+        self.assertIsNone(compare()["combined"])
+        self.assertEqual(calls()[0]["lines"][0]["status"], "stale")
+        self.client.post("/partner-api/profile", json={**profile,"opted_in":False}, headers=headers).raise_for_status()
+        self.assertEqual(calls(), [])
 
     def test_trip_options_keep_intermediate_stop_counts(self):
         import time

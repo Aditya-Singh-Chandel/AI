@@ -2,6 +2,10 @@
 !Dockerfile
 !requirements.txt
 !app.py
+!citizen.py
+!references.py
+!data/
+!data/**
 !partners.py
 !messaging.py
 !reviews.py

@@ -71,3 +71,34 @@ dialog h2 { margin-inline-end: 0; }
 .reviewDesk { width: min(100% - 32px, 64rem); margin: 0 auto 2rem; }
 .reviewDesk label { display: grid; gap: .3rem; }
 .reviewDesk .reviewImage { display: block; max-width: 100%; max-height: 16rem; object-fit: contain; }
+.pickup { border: 1px solid #a7c6b3; border-top: 5px solid #216249; border-radius: 10px; padding: clamp(15px, 3vw, 26px); margin-block: 18px; background: #f8fbf7; }
+.pickup small { display: block; margin-block: 8px 14px; color: #44584b; }
+.pickupShop { padding-block: 9px; border-top: 1px dashed #b8cbbb; }
+.pickupShop p { margin-block: 3px; }
+.pickupTotal { padding-top: 12px; border-top: 1px solid #9eb3a3; font-weight: 700; }
+.counterIntro { background: #174938; color: #fff; padding: clamp(22px,4vw,46px); border-radius: 15px; }
+.counterIntro h1 { font-size: clamp(2rem,4vw,3.3rem); margin: .35em 0; line-height: 1.12; }
+.counterIntro p { max-width: 60ch; font-size: 1.1rem; }
+.counterIntro .eyebrow { color: #d5ebc0; }
+.counterForm label { display: grid; gap: 5px; font-weight: 600; }
+.counterForm input, .counterForm select { width: 100%; }
+.counterRow { display: grid; grid-template-columns: 2fr 1fr 1fr auto; align-items: end; gap: 12px; border-bottom: 1px solid var(--line); padding-bottom: 14px; }
+.counterForm details { padding: 14px; background: #f1f5ed; border-radius: 8px; }
+.counterForm summary { cursor:pointer; font-weight:600; }
+.counterForm details p { margin-block: 10px; }
+.routeGrid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,280px),1fr)); gap: 16px; }
+.routeCard { padding: 18px; border: 1px solid #bfd0be; border-radius: 10px; }
+.routeCard section { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
+.routeAmount { font: 2.2rem Georgia,serif; margin-block: 8px; }
+.comparisonDelta { color: #155537; font-weight: 700; font-size: 1.2rem; }
+@media (max-width:660px) { .counterRow { grid-template-columns: minmax(0,1fr) minmax(0,1fr); } .counterRow label:first-child { grid-column: 1 / -1; } }
+
+.routeCard button { margin-top: 14px; }
+
+.kendraList {margin:1.5rem 0; border-top:1px solid #cbd9cf; padding-top:1rem; overflow-wrap:anywhere}
+.kendraList article {background:#f4f7ef;border:1px solid #d8e3d9;border-radius:12px;padding:1rem;margin:.65rem 0}
+.kendraList h3,.kendraList p {margin:.45rem 0}
+.kendraList small {display:block;margin:.5rem 0;color:#40594c}
+.kendraActions {display:flex;align-items:center;flex-wrap:wrap;gap:.5rem 1rem;margin-top:.7rem}
+.kendraActions a {color:#17563d;text-decoration:underline;text-underline-offset:.15em}
+.kendraList select {max-width:100%}

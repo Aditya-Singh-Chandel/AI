@@ -1,4 +1,10 @@
-# DawaGhar pilot
+# DawaGhar
+
+The homepage starts with an empty medicine search. Search the 2,111-entry Jan Aushadhi catalogue, check a selected pack by PIN, or keep the exact name printed on a pack. Signing in saves a personal list. A fresh judge login opens an isolated sample list. The sample prescription and stock walkthrough are available separately at `/?example=1`.
+
+**Local configuration.** FastAPI loads `.env` from the project root on startup. On a new checkout, copy `.env.example` to `.env` and fill in `GEMINI_API_KEY`, `DAWAGHAR_DEMO_ID`, and `DAWAGHAR_DEMO_PASSWORD` (at least eight characters). Restart the server after changing settings. Run `.\start.ps1` or, with the dependencies installed, `python -m uvicorn app:app --host 127.0.0.1 --port 8766`. The React bundle reads public capability flags. The Gemini key and login credentials stay server-side.
+
+An invited partner can publish stock and a price for any exact catalogue pack from their pharmacy desk. Stock checks use integer paise and dated partner observations. Unreported prices remain unknown.
 
 [Owner’s handbook](docs/OWNER_GUIDE.md) covers setup, architecture, worked examples, judging questions and the event finish checklist.
 
@@ -8,11 +14,11 @@
 
 **Basket walkthrough.** [Open the existing rehearsal](http://127.0.0.1:8766/judge.html) to try the synthetic stock and travel decisions on one laptop.
 
-Open **http://127.0.0.1:8766** on the computer running the app. The local rehearsal combines a bilingual citizen interface, whole-pack basket comparison, a chemist desk, live updates and a sourced public catalogue. The three shops, distances and prices are fictional. Every new citizen browser session gets isolated inventory.
+Open **http://127.0.0.1:8766** on the computer running the app. The local rehearsal combines a bilingual citizen interface, whole-pack basket comparison, a chemist desk, live updates and a sourced public catalogue. The three shops, distances and prices are fictional. Opening the sample prescription or walkthrough creates isolated fictional inventory. The main search uses published partner observations.
 
 ## Travel and budget comparison
 
-The citizen finder and live walkthrough price every feasible stop-count option using whole packs, confirmed quantities and an optional user-entered travel cost per additional stop. The first trip is common to all plans and excluded. For the fictional example, try ₹12 per extra stop and ₹60 available. The two-shop plan initially costs ₹60 overall. Confirming the ten-tablet pack at Gomti Care makes its one-shop total ₹56. Entering 81 tablets exposes the no-complete-basket state.
+The citizen finder and live walkthrough price every feasible stop-count option using whole packs, confirmed quantities and an optional user-entered travel cost per additional stop. The first return fare is configurable and defaults to ₹0. The pickup slip includes the selected route and its fares. For the fictional example, try ₹12 per extra stop and ₹60 available. The two-shop plan initially costs ₹60 overall. Confirming the ten-tablet pack at Gomti Care makes its one-shop total ₹56. Entering 81 tablets exposes the no-complete-basket state.
 
 **Image input.** Scan prescription → Use a sample prescription → Read image runs local Windows OCR on a bundled two-line image. Exact, complete lines can prefill that synthetic exercise. For uploaded images the user must choose or enter each medicine and quantity. An unresolved line can be handed to the demo pharmacist or explicitly omitted from a labelled partial quote.
 

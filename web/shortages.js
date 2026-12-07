@@ -2,17 +2,48 @@ const $=id=>document.getElementById(id),room=location.hash.slice(1);
 let hindi=localStorage.lang==="hi",report=null,version=0;
 const t=(en,hi)=>hindi?hi:en;
 const visible=()=>report.rows.filter(r=>!$("kind").value||r.facility_type===$("kind").value);
+function facilityName(value){
+  return ({"Private":t("Private","निजी दुकान"),"Jan Aushadhi":t("Jan Aushadhi","जन औषधि"),"PHC":t("PHC","प्राथमिक स्वास्थ्य केंद्र")})[value] || value;
+}
+function followUp(rows){
+  const box=$("followUp");
+  box.replaceChildren();
+  box.hidden=!report;
+  if(!report)return;
+  const heading=document.createElement("h2");
+  heading.textContent=t("Which stock reports need a follow-up?","किस स्टॉक रिपोर्ट की दोबारा जाँच करें?");
+  box.append(heading);
+  const flagged=rows.filter(row=>row.sold_out>0).sort((a,b)=>b.sold_out-a.sold_out || b.last_reply-a.last_reply);
+  if(!flagged.length){
+    const empty=document.createElement("p");
+    empty.textContent=t("No sold-out reply in this selection. Use the coverage counts below to see where reports are missing.","इस चयन में स्टॉक समाप्त होने का कोई जवाब नहीं है। नीचे भागीदारी से देखें कि कहाँ जानकारी नहीं मिली।");
+    box.append(empty);
+    return;
+  }
+  for(const r of flagged){
+    const card=document.createElement("article");
+    card.className="pickupShop";
+    const label=document.createElement("h3");
+    label.textContent=(hindi?r.hi:r.name)+" "+r.strength+" · "+facilityName(r.facility_type);
+    const details=document.createElement("p");
+    details.textContent=t("Reported sold out","स्टॉक समाप्त बताया")+" · "+r.sold_out+" / "+r.responding+" "+t("respondents","जवाब देने वाले");
+    const next=document.createElement("p");
+    next.textContent=t("Ask for a fresh count. Participating shops yet to reply for this tablet","नई गिनती पूछें। इस गोली के लिए जिन सहभागी दुकानों का जवाब बाकी है")+" · "+(r.participating-r.responding);
+    card.append(label,details,next);box.append(card);
+  }
+}
 function render(){
   document.documentElement.lang=hindi?"hi":"en";$("lang").textContent=hindi?"English":"हिन्दी";
   document.querySelectorAll("[data-en]").forEach(el=>el.textContent=hindi?el.dataset.hi:el.dataset.en);
   $("head").replaceChildren(...[t("Medicine","दवा"),t("Facility","संस्थान"),t("Sold out","स्टॉक समाप्त"),t("Replied / participating","जवाब / सहभागी"),t("Last reply","नवीनतम जवाब")].map(s=>{const th=document.createElement("th");th.textContent=s;return th;}));
   $("rows").replaceChildren();$("export").disabled=!report;
+  followUp(report?visible():[]);
   if(!report)return;
   const counts=report.responding+" / "+report.participating;
   $("message").textContent=t("District reporting coverage","ज़िले की रिपोर्ट भागीदारी")+" · "+counts+" · "+t("An unanswered request stays unknown.","जवाब न मिलने पर स्थिति अज्ञात रहती है।");
   for(const r of visible()){
     const tr=document.createElement("tr");
-    for(const value of [(hindi?r.hi:r.name)+" "+r.strength,r.facility_type,r.responding?r.sold_out:"—",r.responding+" / "+r.participating,r.last_reply?new Date(r.last_reply*1000).toLocaleTimeString(hindi?"hi-IN":"en-IN"):"—"]){
+    for(const value of [(hindi?r.hi:r.name)+" "+r.strength,facilityName(r.facility_type),r.responding?r.sold_out:"—",r.responding+" / "+r.participating,r.last_reply?new Date(r.last_reply*1000).toLocaleTimeString(hindi?"hi-IN":"en-IN"):"—"]){
       const td=document.createElement("td");td.textContent=value;tr.append(td);
     }
     $("rows").append(tr);
@@ -20,6 +51,7 @@ function render(){
 }
 async function refresh(){
   const id=++version;
+  report=null;render();$("message").textContent=t("Checking reports…","रिपोर्ट जाँची जा रही हैं…");
   try{
     const params=new URLSearchParams({room,district:"Lucknow",window_hours:$("hours").value});
     const r=await fetch("/api/v1/govt/shortages?"+params,{cache:"no-store"});

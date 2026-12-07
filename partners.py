@@ -34,6 +34,7 @@ class RequestedItem(BaseModel):
 
 
 class Trip(BaseModel):
+    include_call_list: bool = False
     pin: str = Field(pattern=r"^[1-9][0-9]{5}$")
     items: list[RequestedItem] = Field(min_length=1, max_length=6)
 
@@ -88,6 +89,85 @@ def parse_inventory(value, catalog):
     if not updates:
         raise HTTPException(422, "Add at least one stock row")
     return updates.values()
+
+
+def partner_rows(connect, pin):
+    with closing(connect()) as db:
+        return db.execute("""SELECT p.id,p.name,p.address,p.phone,p.latitude,p.longitude,
+                                  s.product,s.pack,s.packs,s.price,s.observed
+                           FROM partners p LEFT JOIN partner_stock s ON s.shop=p.id
+                           WHERE p.pin=? AND p.active=1 ORDER BY p.id""",(pin,)).fetchall()
+
+
+def price_shops(rows, items, now):
+    products = [item.product for item in items]
+    shops={}
+    for row in rows:
+        if row["product"] not in products or now-row["observed"]>=43200: continue
+        index=products.index(row["product"])
+        packs=math.ceil(items[index].units/row["pack"])
+        if packs>row["packs"]: continue
+        shop=shops.setdefault(row["id"],{"name":row["name"],"phone":row["phone"],"address":row["address"],
+                                        "latitude":row["latitude"],"longitude":row["longitude"],"lines":{}})
+        shop["lines"][index]={"product":row["product"],"packs":packs,"pack":row["pack"],"amount":packs*row["price"],"observed":row["observed"]}
+    return shops
+
+
+def solve_basket(shops, size, cost_first, extra_fare=0):
+    full = (1 << size) - 1
+    # One state per covered subset. Each shop contributes at most one stop.
+    best={0:(0,[])}
+    def rank(cost, count):
+        return (cost + count * extra_fare, count) if cost_first else (count, cost)
+    for shop in shops.values():
+        available=sum(1<<i for i in shop["lines"])
+        prices={0:0}
+        for index,line in shop["lines"].items():
+            prices.update({mask | (1<<index):amount+line["amount"] for mask,amount in prices.items()})
+        for covered,(cost,stops) in list(best.items()):
+            remaining=available & ~covered
+            subset=remaining
+            while subset:
+                total=cost+prices[subset]
+                prior=best.get(covered|subset)
+                new_count=len(stops)+1
+                score=rank(total,new_count)
+                if prior is None or score < rank(prior[0],len(prior[1])):
+                    chosen=[line for i,line in shop["lines"].items() if subset & (1<<i)]
+                    best[covered|subset]=(total,stops+[{**shop,"lines":chosen}])
+                subset=(subset-1)&remaining
+    if full in best:
+        amount,stops=best[full]
+        return {"amount":amount,"stops":stops}
+
+
+def call_list(rows, items, now):
+    shops = {}
+    for row in rows:
+        shop = shops.setdefault(row["id"], {
+            "name": row["name"], "phone": row["phone"], "address": row["address"], "stock": {}
+        })
+        shop["stock"][row["product"]] = row
+
+    calls = []
+    for shop in shops.values():
+        observations = shop.pop("stock")
+        lines = []
+        for item in items:
+            row = observations.get(item.product)
+            status = "unknown"
+            observed = None
+            if row is not None:
+                observed = row["observed"]
+                if now - observed >= (21600 if row["packs"] == 0 else 43200):
+                    status = "stale"
+                elif row["packs"] * row["pack"] < item.units:
+                    status = "insufficient"
+                else:
+                    status = "confirmed"
+            lines.append({"product": item.product, "units": item.units, "status": status, "observed": observed})
+        calls.append({**shop, "lines": lines, "confirmed": sum(line["status"] == "confirmed" for line in lines)})
+    return sorted(calls, key=lambda shop: (-shop["confirmed"], shop["name"]))
 
 
 def routes(connect, catalog):
@@ -164,46 +244,13 @@ def routes(connect, catalog):
         products = [item.product for item in request.items]
         if max(products)>=len(catalog) or len(products)!=len(set(products)):
             raise HTTPException(422,"Select distinct catalogue items")
-        with closing(connect()) as db:
-            rows=db.execute("""SELECT p.id,p.name,p.address,p.phone,p.latitude,p.longitude,
-                                      s.product,s.pack,s.packs,s.price,s.observed
-                               FROM partners p JOIN partner_stock s ON s.shop=p.id
-                               WHERE p.pin=? AND p.active=1 ORDER BY p.id""",(request.pin,)).fetchall()
-        shops={}
-        now=time.time()
-        for row in rows:
-            if row["product"] not in products or now-row["observed"]>=43200: continue
-            index=products.index(row["product"])
-            packs=math.ceil(request.items[index].units/row["pack"])
-            if packs>row["packs"]: continue
-            shop=shops.setdefault(row["id"],{"name":row["name"],"phone":row["phone"],"address":row["address"],
-                                            "latitude":row["latitude"],"longitude":row["longitude"],"lines":{}})
-            shop["lines"][index]={"product":row["product"],"packs":packs,"pack":row["pack"],"amount":packs*row["price"],"observed":row["observed"]}
-        full=(1<<len(products))-1
-        def solve(cost_first):
-            # One state per covered subset. Each shop contributes at most one stop.
-            best={0:(0,[])}
-            def rank(cost,stops): return (cost,len(stops)) if cost_first else (len(stops),cost)
-            for shop in shops.values():
-                available=sum(1<<i for i in shop["lines"])
-                prices={0:0}
-                for index,line in shop["lines"].items():
-                    prices.update({mask | (1<<index):amount+line["amount"] for mask,amount in prices.items()})
-                for covered,(cost,stops) in list(best.items()):
-                    remaining=available & ~covered
-                    subset=remaining
-                    while subset:
-                        total=cost+prices[subset]
-                        prior=best.get(covered|subset)
-                        new_count=len(stops)+1
-                        score=(total,new_count) if cost_first else (new_count,total)
-                        if prior is None or score<rank(*prior):
-                            chosen=[line for i,line in shop["lines"].items() if subset & (1<<i)]
-                            best[covered|subset]=(total,stops+[{**shop,"lines":chosen}])
-                        subset=(subset-1)&remaining
-            if full in best:
-                amount,stops=best[full]
-                return {"amount":amount,"stops":stops}
-        return {"fewest":solve(False),"cheapest":solve(True)}
+        rows = partner_rows(connect, request.pin)
+        now = time.time()
+        shops = price_shops(rows, request.items, now)
+        result = {"fewest": solve_basket(shops, len(products), False),
+                  "cheapest": solve_basket(shops, len(products), True)}
+        if request.include_call_list and result["fewest"] is None:
+            result["calls"] = call_list(rows, request.items, now)
+        return result
 
     return router

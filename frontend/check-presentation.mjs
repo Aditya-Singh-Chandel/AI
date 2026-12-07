@@ -38,6 +38,9 @@ try {
   const district = await context.newPage();
   await district.goto(new URL(await judge.locator("#district").getAttribute("href"),base).href);
   await district.waitForFunction(()=>document.querySelector("#message")?.textContent.includes("1 / 3"));
+  await district.locator("#followUp article").filter({hasText:"Cetirizine 10 mg"}).waitFor();
+  await district.locator("#kind").selectOption("PHC");
+  assert.equal(await district.locator("#followUp article").count(),0);
   await judge.getByRole("link",{name:"Explore the architecture and APIs"}).click();
   await judge.locator("#routes summary").first().click();
   await judge.getByText("POST /api/{room}/quote",{exact:true}).waitFor();

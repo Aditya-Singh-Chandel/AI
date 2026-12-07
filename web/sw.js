@@ -1,5 +1,5 @@
-const cacheName="dawaghar-public-v3";
-const publicFiles=["/style.css","/manifest.webmanifest","/icon192.png","/icon512.png","/pmbjp.json","/offline.html"];
+const cacheName="dawaghar-public-v7";
+const publicFiles=["/style.css","/finder.css","/manifest.webmanifest","/icon192.png","/icon512.png","/pmbjp.json","/offline.html"];
 self.addEventListener("install",event=>event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(publicFiles))));
 self.addEventListener("activate",event=>event.waitUntil((async()=>{
   for(const name of await caches.keys()){

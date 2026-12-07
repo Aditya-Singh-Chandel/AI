@@ -2,7 +2,7 @@
   "name": "dawaghar-ui",
   "private": true,
   "scripts": {
-    "build": "tsc --noEmit && esbuild frontend/trip.tsx --bundle --minify --legal-comments=eof --target=es2020 --define:process.env.NODE_ENV=\\\"production\\\" --outfile=web/trip.js",
+    "build": "tsc --noEmit && esbuild frontend/trip.tsx frontend/finder.tsx --bundle --minify --legal-comments=eof --target=es2020 --define:process.env.NODE_ENV=\\\"production\\\" --outdir=web",
     "test:layout": "node frontend/check-layout.mjs",
     "test:presentation": "node frontend/check-presentation.mjs",
     "test:live": "node frontend/check-live.mjs",

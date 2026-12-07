@@ -23,6 +23,11 @@ function home(){
   unmountTrip(document.querySelector("#results .trip"));
   $("main").innerHTML='<section class="hero"><div><div class="eyebrow">'+t("Lucknow / Medicine finder","लखनऊ / दवा खोजें")+'</div><h1>'+t("Find your medicines nearby.","आस-पास अपनी दवाएँ खोजें।")+'</h1><p>'+t("Compare the price of your whole prescription and check pharmacy stock before you travel.","पूरे पर्चे की कीमत की तुलना करें और निकलने से पहले दुकान का स्टॉक जाँचें।")+'</p></div><div class="sheet"><div class="row"><b>℞</b><small>'+t("Sample prescription","नमूना पर्चा")+'</small></div><p>'+nameOf(0)+' <small>× 15</small></p><p>'+nameOf(1)+' <small>× 10</small></p><button id="sample">'+t("Try this prescription →","यह पर्चा आज़माएँ →")+'</button></div></section>'+
   '<div class="workspace"><section class="panel"><h2>'+t("Find a medicine","दवा खोजें")+'</h2><label><input class="search" id="search" placeholder="'+t("Search, e.g. Paracetamol","खोजें, जैसे पैरासिटामोल")+'"></label><div id="matches"></div><div class="tools"><button id="scan">'+t("Scan prescription","पर्चा स्कैन करें")+'</button><button id="voice">'+t("Speak in Hindi","हिंदी में बोलें")+'</button><button id="strip">'+t("Check a strip","स्ट्रिप जाँचें")+'</button></div></section><section class="panel"><div class="between"><h2>'+t("Your prescription","आपका पर्चा")+'</h2><span>℞</span></div><div id="basket"></div></section></div><section class="results" id="results" aria-live="polite"></section><div class="tools op"><a class="action" id="desk" target="_blank" rel="noopener">'+t("Open demo chemist desk ↗","डेमो केमिस्ट डेस्क खोलें ↗")+'</a><button id="report">'+t("Pilot stock report","पायलट स्टॉक रिपोर्ट")+'</button></div>';
+  const exampleMode=new URLSearchParams(location.search).has("example");
+  if(!exampleMode){
+    $("main").querySelector(".sheet").remove();
+    $("search").placeholder=t("Enter the name on your pack","पैक पर लिखा नाम दर्ज करें");
+  }
   const partnerLink=document.createElement("a");
   partnerLink.className="action";partnerLink.href="/partners.html";
   partnerLink.textContent=t("Find participating pharmacies","सहभागी दवा दुकानें खोजें");
@@ -32,12 +37,26 @@ function home(){
   walkthrough.textContent=t("Start the live walkthrough →","लाइव डेमो शुरू करें →");
   $("main").querySelector(".hero p").after(walkthrough);
   $("desk").href="/?desk#"+room+"."+token;
-  $("sample").onclick=()=>{partialPhotoBasket=false;lines=[{product:0,units:15},{product:1,units:10}];changed();compare(true);};
+  if(exampleMode)$("sample").onclick=()=>{partialPhotoBasket=false;lines=[{product:0,units:15},{product:1,units:10}];changed();compare(true);};
   $("search").oninput=matches; $("voice").onclick=voice; $("scan").onclick=()=>photo(false); $("strip").onclick=()=>photo(true);
   $("report").onclick=report; matches(); basket(); if(lastQuote) renderQuote();
 }
+function catalogueTerms(value){
+  let query=value.normalize("NFC").toLowerCase().replace(/[०-९]/g,d=>String(d.charCodeAt(0)-0x966))
+    .replace(/मि[.\s]*ग्रा\.?|मिलीग्राम/g," mg ").replace(/गोली|गोलियाँ|टैबलेट/g," tablet ");
+  for(const item of [...catalog].sort((a,b)=>b.hi.length-a.hi.length)){
+    query=query.replaceAll(item.hi.normalize("NFC"),item.name.toLowerCase());
+  }
+  return query.replace(/(\d)(mg|mcg|ml)\b/g,"$1 $2").replace(/पैरासिटामॉल|पैरासेटामोल|पेरासिटामोल/g,"paracetamol").trim().split(/\s+/).filter(Boolean);
+}
+function matchesTerms(value, terms){
+  const normalized=value.toLowerCase();
+  const numbers=normalized.match(/\d+(?:\.\d+)?/g)||[];
+  return terms.every(term=>/^\d+(?:\.\d+)?$/.test(term)?numbers.includes(term):normalized.includes(term));
+}
 function matches(){
   const query=$("search").value.trim().toLowerCase();
+  if(!query){$("matches").replaceChildren();return;}
   if(query.startsWith("calpol")){
     const known=/^calpol (500|650)(?: mg)?(?: tablets?)?$/.exec(query);
     $("matches").innerHTML='<p class="sub">'+(known?t("Check that the pack says standard paracetamol tablets. Strength, release type and dosage form must agree.","जाँचें कि पैक पर सामान्य पैरासिटामोल गोली लिखी है। मात्रा, रिलीज़ प्रकार और दवा का रूप मिलना चाहिए।"):t("Read the full name, strength, release type and form on the pack. The Calpol family includes several formulations.","पैक पर पूरा नाम, मात्रा, रिलीज़ प्रकार और रूप पढ़ें। कैलपोल के कई प्रकार हैं।"))+' <a target="_blank" rel="noopener" href="https://india-pharma.gsk.com/media/3g4mchgd/calpol-tablets-oral-suspension-and-paediatric-drops.pdf#page=1">GSK §2 ↗</a></p>';
@@ -49,8 +68,9 @@ function matches(){
     }
     return;
   }
-  const found=catalog.filter(c=>(c.name+" "+c.strength+" "+c.hi).toLowerCase().includes(query));
-  $("matches").innerHTML=(query?found:found.slice(0,2)).map(c=>'<div class="entry"><span>'+nameOf(c.id)+'<small> · '+t("tablet","गोली")+'</small></span><button data-add="'+c.id+'">'+t("Add","जोड़ें")+' +</button></div>').join("") || '<p class="sub">'+t("No pilot catalogue match. Check the printed name and strength.","पायलट सूची में मिलान नहीं। नाम और मात्रा जाँचें।")+'</p>';
+  const terms=catalogueTerms(query);
+  const found=catalog.filter(c=>matchesTerms(c.name+" "+c.strength+" "+c.hi+" tablet",terms));
+  $("matches").innerHTML=found.map(c=>'<div class="entry"><span>'+nameOf(c.id)+'<small> · '+t("tablet","गोली")+'</small></span><button data-add="'+c.id+'">'+t("Add","जोड़ें")+' +</button></div>').join("") || '<p class="sub">'+t("No pilot catalogue match. Check the printed name and strength.","पायलट सूची में मिलान नहीं। नाम और मात्रा जाँचें।")+'</p>';
   $("matches").querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>{
     const product=Number(b.dataset.add);if(lines.some(l=>l.product===product)){notify(t("Already in prescription","पहले से पर्चे में है"));return;}
     lines.push({product,units:1});changed();
@@ -70,10 +90,12 @@ function basket(){
     $("basket").prepend(note);
   }
 }
+let quoteSequence=0;
 async function compare(scroll=false){
   if(!lines.length)return;
+  const sequence=++quoteSequence;
   const version=revision; const value=await api("/api/"+room+"/quote",{lines});
-  if(version!==revision)return;
+  if(version!==revision || sequence!==quoteSequence)return;
   lastQuote=value;renderQuote();if(scroll)$("results").scrollIntoView({behavior:"smooth"});
 }
 let preference="fewest";
@@ -82,16 +104,24 @@ function renderQuote(){
   unmountTrip(document.querySelector("#results .trip"));
   const plan=lastQuote[preference];
   $("results").innerHTML='<div class="between"><div><p class="eyebrow">'+t("Gomti Nagar · Demo inventory","गोमती नगर · डेमो स्टॉक")+'</p><h2>'+t("Your pharmacy options","आपकी दवा दुकानों के विकल्प")+'</h2></div><select id="sort" aria-label="Sort"><option value="fewest">'+t("Fewest stops","सबसे कम दुकानें")+'</option><option value="cheapest">'+t("Lowest total","सबसे कम कीमत")+'</option></select></div>'+
-  (plan?'<div class="summary"><div class="between"><div><h3>'+plan.stops.map(s=>shops[s]).join(" + ")+'</h3><small>'+plan.stops.length+' '+t("stop(s) · Whole prescription","दुकान · पूरा पर्चा")+'</small></div><strong class="total">'+money(plan.total)+'</strong></div>'+lines.map((l,i)=>'<div class="entry">'+nameOf(l.product)+' × '+l.units+' <b>'+shops[plan.allocation[i]]+'</b></div>').join("")+'</div>':'<p class="summary">'+t("No complete confirmed basket.","पूरे पर्चे का स्टॉक पुष्ट नहीं है।")+'</p>')+
+  (plan?'<div class="summary"><div class="between"><div><h3>'+plan.stops.map(s=>shops[s]).join(" + ")+'</h3><small>'+plan.stops.length+' '+t("stop(s) · Medicine cost","दुकान · दवाओं का खर्च")+'</small></div><strong class="total">'+money(plan.total)+'</strong></div>'+lines.map((l,i)=>'<div class="entry">'+nameOf(l.product)+' × '+l.units+' <b>'+shops[plan.allocation[i]]+'</b></div>').join("")+'</div>':'<p class="summary">'+t("No complete confirmed basket.","पूरे पर्चे का स्टॉक पुष्ट नहीं है।")+'</p>')+
   lastQuote.stores.map(s=>'<article class="store"><div class="between"><h3>'+s.name+'</h3><span class="pill '+(s.complete?"":"warn")+'">'+(s.complete?t("Can fill prescription","पूरा पर्चा उपलब्ध"):t("Needs confirmation","पुष्टि चाहिए"))+'</span></div><p class="status">'+s.km+' '+t("km · illustrative distance","किमी · उदाहरण दूरी")+'</p>'+s.lines.map(l=>'<div class="entry"><span>'+nameOf(l.product)+'<small> · '+l.packs+' × '+l.pack+' '+t("tablets","गोलियाँ")+' · '+money(l.price)+'/'+t("pack","पैक")+'</small><small class="status"> '+(l.status==="stale"?t("Last report expired","पुरानी रिपोर्ट"):l.status==="insufficient"?t("Insufficient stock","अपर्याप्त स्टॉक"):t("Reported","रिपोर्ट"))+' · '+Math.floor(l.age/60)+' '+t("min ago","मिनट पहले")+'</small></span>'+(l.status==="stale"?'<button data-check="'+s.shop+','+l.product+'">'+t("Ask pharmacy","दुकान से पूछें")+'</button>':'<b>'+money(l.amount)+'</b>')+'</div>').join("")+'</article>').join("");
   const trip=document.createElement("section");
+  const counter=document.createElement("button");
+  counter.textContent=t("Compare a public counter pickup", "सरकारी केंद्र से दवा लेने की तुलना करें");
+  counter.onclick=()=>{
+    history.replaceState({...history.state,counterReturn:{room,lines,partial:partialPhotoBasket,travelSettings}}, "");
+    sessionStorage.setItem("counterHandoff",JSON.stringify({room,lines,partial:partialPhotoBasket,travelSettings}));
+    location.assign("/counter.html");
+  };
+  $("results").querySelector(".summary").append(counter);
   $("results").querySelector(".summary").after(trip);
   if(partialPhotoBasket){
     const scope=document.createElement("p");
     scope.textContent=t("Price for reviewed lines only. Some text from your image remains unresolved.","केवल जाँची पंक्तियों की कीमत। तस्वीर का कुछ पाठ अभी अनसुलझा है।");
     $("results").querySelector(".summary").prepend(scope);
   }
-  renderTrip(trip,lastQuote,hindi,travelSettings);
+  renderTrip(trip,lastQuote,hindi,travelSettings,undefined,partialPhotoBasket);
   const facility=document.createElement("section");facility.id="publicFacility";$("results").append(facility);
   renderEdl(facility,lines.map(l=>catalog[l.product]),hindi);
   $("sort").value=preference;$("sort").onchange=e=>{preference=e.target.value;renderQuote();};
@@ -126,15 +156,17 @@ function renderProgrammes(content){
   content.insertAdjacentHTML("beforeend",'<div class="stack"><h3>'+t("Search the official product list","आधिकारिक उत्पाद सूची खोजें")+'</h3><label><input class="search" id="official" placeholder="'+t("Generic name or product code","जेनेरिक नाम या उत्पाद कोड")+'"></label><div id="officialRows"></div><small>'+t("PMBJP catalogue snapshot · 31 Dec 2025. Ask the Kendra for the current pack price and availability.","पीएमबीजेपी सूची · 31 दिसंबर 2025। वर्तमान मूल्य और स्टॉक केंद्र से जाँचें।")+' <a href="https://www.pib.gov.in/PressReleasePage.aspx?PRID=2224371" target="_blank" rel="noopener">PIB ↗</a></small><h3>Ayushman Bharat · PM-JAY</h3><p>'+t("For a hospital treatment package, ask the empanelled hospital which medicines the package includes. Confirm eligibility with the hospital.","अस्पताल में उपचार के लिए सूचीबद्ध अस्पताल से पैकेज में शामिल दवाएँ और पात्रता पूछें।")+' <a href="https://nha.gov.in/img/resources/HBP-2.2-manual.pdf#page=6" target="_blank" rel="noopener">NHA §1.2 ↗</a></p></div>');
   const edl=document.createElement("section");content.append(edl);
   const choose=document.createElement("select");choose.setAttribute("aria-label",t("Medicine for facility lookup","संस्थान के लिए दवा चुनें"));
-  catalog.forEach(c=>choose.add(new Option(nameOf(c.id),c.id)));choose.value=String(lines[0]?.product??0);
-  edl.before(choose);const update=()=>renderEdl(edl,[catalog[Number(choose.value)]],hindi);
+  choose.add(new Option(t("Choose a medicine","दवा चुनें"),""));
+  catalog.forEach(c=>choose.add(new Option(nameOf(c.id),c.id)));choose.value=String(lines[0]?.product??"");
+  edl.before(choose);const update=()=>renderEdl(edl,choose.value===""?[]:[catalog[Number(choose.value)]],hindi);
   choose.onchange=update;update();
-  $("official").value=lines.length?catalog[lines[0].product].name:"Paracetamol";
+  $("official").value=lines.length?catalog[lines[0].product].name:"";
   const field=$("official"), output=$("officialRows");
   fetch("/pmbjp.json").then(r=>r.json()).then(({products})=>{
     function search(){
-      const terms=field.value.trim().toLowerCase().split(/\s+/);
-      const found=products.filter(p=>terms.every(word=>(p.name+" "+p.code).toLowerCase().includes(word)));
+      const terms=catalogueTerms(field.value);
+      if(!terms.length){output.replaceChildren();return;}
+      const found=products.filter(p=>matchesTerms(p.name+" "+p.code,terms));
       output.innerHTML='<small>'+found.length+' '+t("catalogue results","सूची परिणाम")+'</small>'+found.slice(0,12).map(p=>'<div class="entry"><span>'+esc(p.name)+'<small>#'+esc(p.code)+' · '+esc(p.pack)+'</small></span></div>').join("");
     }
     field.oninput=search;search();
@@ -373,7 +405,15 @@ async function init(){
   }
   if(deskMode){[room,token]=location.hash.slice(1).split(".");await desk();}
   else{let data=JSON.parse(sessionStorage.getItem("demo")||"null");if(!data){data=await api("/api/rooms",{});sessionStorage.setItem("demo",JSON.stringify(data));}
-    room=data.room;token=data.operator;home();if(new URLSearchParams(location.search).has('scan'))photo(false);}
+    room=data.room;token=data.operator;
+    const prior=history.state?.counterReturn;
+    if(prior?.room===room){
+      lines=prior.lines;partialPhotoBasket=prior.partial;Object.assign(travelSettings,prior.travelSettings);
+      history.replaceState({...history.state,counterReturn:null},"");
+    }
+    home();
+    if(prior?.room===room)await compare(true);
+    else if(new URLSearchParams(location.search).has('scan'))photo(false);}
   refreshLineReview();
   events=new EventSource("/api/"+room+"/events");events.onmessage=()=>{refreshLineReview();if(deskMode)desk();else if(lastQuote)compare();};
 }

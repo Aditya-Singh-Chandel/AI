@@ -1,0 +1,55 @@
+.citizenFinder { color: #163e31; background: #fafaf6; font-family: "Segoe UI", "Nirmala UI", sans-serif; }
+.finderBar,.finderMain,.finderFoot { width: min(100% - 40px, 980px); margin-inline:auto; }
+.finderBar { min-height:80px; border-bottom:1px solid #cdd9d0; }
+.finderBar nav button { border:1px solid #afbeb1; }
+.finderBar .signInBtn,.citizenFinder .solid { background:#174d3c; border-color:#174d3c; color:white; }
+.finderMain { min-height:65vh; padding:34px 0 24px; }
+.searchCard { padding:clamp(25px,5.7vw,68px); border-radius:18px; color:#fbfff8; background:linear-gradient(110deg,#164635,#215a48); }
+.searchCard h1 { color:inherit; max-width:16em; font:normal clamp(2rem,4.9vw,3.9rem)/1.13 Georgia,"Nirmala UI",serif; letter-spacing:-.035em; }
+.searchCard p { margin-block:12px 28px; color:#e4efe5; font-size:clamp(1rem,1.7vw,1.22rem); }
+.medicineInput { display:flex; align-items:center; gap:15px; padding:0 18px; border-radius:10px; background:#fff; max-width:680px; }
+.medicineInput:focus-within { outline:3px solid #c7e3a7; outline-offset:3px; }
+.medicineInput input { flex:1; min-width:0; height:60px; border:0; outline:0; font-size:1.1rem; padding-inline:3px; }
+.searchIcon { flex:none; width:17px; height:17px; border:2px solid #4f705f; border-radius:50%; position:relative; }
+.searchIcon:after { content:""; position:absolute; width:8px; height:2px; background:#4f705f; top:13px; left:11px; transform:rotate(46deg); }
+.searchCard .photoButton { margin-top:14px; color:white; background:transparent; border:1px solid #85a998; }
+.finderLinks { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:20px; }
+.finderLinks a,.finderPanel { background:white; border:1px solid #cfdbd2; border-radius:12px; padding:clamp(18px,3vw,30px); }
+.finderLinks a { display:grid; text-decoration:none; gap:5px; }
+.finderLinks strong { font-size:1.12rem; }
+.finderLinks span,.finderPanel>p,.finderDialog>p { color:#50665a; }
+.finderPanel,.finderNote { margin-top:18px; }
+.finderPanel>p,.finderPanel>button,.finderDialog>p { margin-block:8px; }
+.finderPanel h2,.medicineRow,.customEntry,.savedRow { overflow-wrap:anywhere; }
+.citizenFinder button.medicineRow { display:flex; width:100%; justify-content:space-between; text-align:start; gap:12px; background:white; border:0; border-top:1px solid #dce4dc; border-radius:0; padding:13px 0; margin:0; }
+.medicineRow small,.availability small { display:block; }
+.citizenFinder .textBtn { background:transparent; border:0; color:#245c45; padding-inline:0; text-decoration:underline; text-underline-offset:3px; text-align:start; }
+.customEntry { text-align:start; }
+.savedRow,.dialogHeading { display:flex; align-items:center; gap:16px; justify-content:space-between; }
+.savedRow { border-top:1px solid #dce4dc; }
+.availability { margin-top:17px; padding-top:14px; border-top:1px solid #dbe4da; }
+.availability form { display:flex; align-items:end; flex-wrap:wrap; gap:12px; }
+.citizenFinder label { display:grid; gap:5px; font-weight:600; }
+.citizenFinder input,.citizenFinder textarea { max-width:100%; }
+.finderDialog { padding:24px; width:min(94vw,440px); }
+.finderDialog h2 { margin:0; }
+.finderDialog form,.finderDialog>label { display:grid; gap:14px; margin-block:15px; }
+.finderDialog .consent { display:flex; align-items:center; font-weight:400; }
+.finderDialog textarea { font:inherit; padding:10px; border:1px solid #96a99a; border-radius:7px; }
+.emptyNotice,.availability article { padding:16px; background:#f2f6ee; border-radius:8px; margin-top:14px; }
+.finderFoot { gap:14px; display:flex; }
+.finderFoot span { margin-inline-end:auto; }
+:lang(hi) .searchCard h1 { line-height:1.4; letter-spacing:0; }
+@media(max-width:640px) { .finderBar,.finderMain,.finderFoot { width:calc(100% - 24px); }.finderBar { min-height:64px; align-items:center; }.finderBar nav { width:auto; }.finderMain { padding-top:18px; }.finderLinks { grid-template-columns:1fr; gap:8px; }.searchCard { padding:24px 18px; }.medicineInput input { height:52px; } }
+.finderLinks button { display:grid; align-content:center; justify-content:start; gap:5px; font-weight:normal; text-align:start; background:white; border:1px solid #cfdbd2; border-radius:12px; padding:clamp(18px,3vw,30px); }
+.finderLinks a,.finderLinks button,.finderFoot a,.fullRx,.availability a { color:#235a43; }
+.finderLinks a:hover,.finderLinks button:hover { border-color:#7ea68c; background:#f5f9f1; }
+.fullRx { display:block; margin-top:16px; }
+
+.rxQueue>div {display:flex;flex-wrap:wrap;gap:.5rem}
+.rxQueue [aria-pressed=true] {background:#174a39;color:white;border-color:#174a39}
+.rxPreview {position:relative;width:fit-content;max-width:100%;overflow:hidden;margin:.75rem auto}
+.rxPreview img {display:block;max-width:100%;max-height:35vh;object-fit:contain}
+.rxPreview div {position:absolute;left:0;right:0;border:2px solid #127955;box-shadow:0 0 0 100vh #17251e6b;pointer-events:none}
+.finderDialog {max-height:90dvh;overflow:auto}
+.finderPanel h3 {margin:1.35rem 0 .5rem}

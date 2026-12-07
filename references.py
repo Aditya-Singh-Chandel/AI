@@ -1,0 +1,162 @@
+"""Local medicine-name index and dated Uttar Pradesh pharmacy directory."""
+import difflib
+import gzip
+import json
+import math
+import re
+import sqlite3
+import unicodedata
+from functools import lru_cache
+from pathlib import Path
+
+from fastapi import APIRouter, Query
+
+DATA = Path(__file__).parent / "data"
+AS_OF = "2026-12-08"
+def read_data(name):
+    return json.loads((DATA / name).read_text(encoding="utf8"))
+
+CENTRES = read_data("up-centres.json")
+PINS = read_data("up-pins.json")
+PACKS = {r["code"]: r for r in read_data("pack-prices.json")}
+DISTRICTS = sorted({r["district"] for r in CENTRES})
+INDEX = sqlite3.connect(":memory:", check_same_thread=False)
+with gzip.open(DATA / "medicine-index.db.gz", "rb") as snapshot:
+    INDEX.deserialize(snapshot.read())
+INDEX.row_factory = sqlite3.Row
+INDEX.execute("PRAGMA query_only=ON")
+
+
+def tokens(text):
+    text = unicodedata.normalize("NFKC", text).casefold().replace("cetrizine", "cetirizine")
+    return [s.replace(".", "d") for s in re.findall(r"[a-z]+|\d+(?:\.\d+)?", text)]
+
+
+def record(row):
+    return dict(reference=row["ref"], name=row["name"], pack=row["pack"], maker=row["maker"],
+                composition=row["composition"], retired=bool(row["retired"]), code=None)
+
+
+def reference_by_id(ref):
+    row = INDEX.execute("SELECT * FROM drug WHERE ref=?", (ref,)).fetchone()
+    return record(row) if row else None
+
+
+def find_rows(parts, limit, title_only=False):
+    # Preserve numeric tokens exactly, including decimal strengths. Never prefix-match them.
+    expression = " AND ".join('"'+term+'"' + ("*" if term.isalpha() and len(term)>2 else "") for term in parts)
+    if title_only:
+        expression = "title:("+expression+")"
+    hits = INDEX.execute("""SELECT d.* FROM names JOIN drug d ON d.id=names.rowid
+        WHERE names MATCH ? ORDER BY rank LIMIT ?""", (expression, limit)).fetchall()
+    return [record(row) for row in hits]
+
+
+@lru_cache(maxsize=512)
+def search_names(query, limit):
+    query = re.sub(r"^\s*(?:g|tab|cap|inj)\.\s*", "", query, flags=re.I)
+    parts=tokens(query)[:16]
+    if not parts or not any(p.isalpha() and len(p)>=2 for p in parts):
+        return {"matches": [], "similar": [], "name_only": []}
+    strength_pattern = r"(?<![\d.])(\d+(?:\.\d+)?)\s*(mcg|mg|ml|g|%)(?![a-z])(?:\s*/\s*(ml|l|g))?"
+    strengths = re.findall(strength_pattern,query.casefold())
+    def supports(row):
+        label=(row["name"]+" "+row["composition"]).casefold()
+        listed=re.findall(strength_pattern,label)
+        return all(strength in listed for strength in strengths)
+    matches=find_rows(parts,limit,True)
+    matches=[row for row in matches if supports(row)]
+    if not matches:
+        matches=[row for row in find_rows(parts,limit*3) if supports(row)][:limit]
+    if matches:
+        return {"matches":matches,"similar":[], "name_only":[]}
+    if any(any(c.isdigit() for c in p) for p in parts):
+        name_parts = [p for p in parts if p.isalpha() and p not in
+                      {"mg","ml","mcg","mgml","g","w","v","iu","units"}]
+        if name_parts:
+            family = find_rows(name_parts, limit, True)
+            if family:
+                return {"matches":[], "similar":[], "name_only":family}
+    # Discover possible spelling errors separately. The original reading is never replaced.
+    words=[p for p in parts if len(p)>=4 and p.isalpha() and p not in ("tablet","tablets","capsule")]
+    if not words:
+        return {"matches":[],"similar":[], "name_only":[]}
+    target=words[0]
+    candidates=[r[0] for r in INDEX.execute(
+        "SELECT word FROM vocabulary WHERE word>=? AND word<? AND length(word) BETWEEN ? AND ?",
+        (target[:2],target[:2]+"{",len(target)-2,len(target)+2))]
+    near=difflib.get_close_matches(target,candidates,n=12,cutoff=.70)
+    similar=[]
+    for spelling in near:
+        other=[p for p in parts if p!=target and (len(p)>1 or p.isdigit())]
+        # Require the proposed name as a whole word and retain strength / release / form constraints.
+        expr="title:("+" AND ".join('"'+w+'"' for w in [spelling,*other])+")"
+        rows=INDEX.execute("SELECT d.* FROM names JOIN drug d ON d.id=names.rowid WHERE names MATCH ? ORDER BY rank LIMIT 2",(expr,))
+        similar.extend(record(r) for r in rows)
+        if len(similar)>=6:break
+    return {"matches":[],"similar":[r for r in similar if supports(r)][:6], "name_only":[]}
+
+
+def distance(a,b):
+    lat1,lon1,lat2,lon2=map(math.radians,(*a,*b))
+    hav=math.sin((lat2-lat1)/2)**2 + math.cos(lat1)*math.cos(lat2)*math.sin((lon2-lon1)/2)**2
+    return 12742*math.asin(min(1,math.sqrt(hav)))
+
+
+@lru_cache(maxsize=512)
+def directory(pin):
+    origin=PINS.get(pin,{})
+    exact=[r for r in CENTRES if r["pin"]==pin]
+    district=exact[0]["district"] if exact else origin.get("district")
+    origin_point=origin.get("point")
+    other=[r for r in CENTRES if r["pin"]!=pin]
+    def km(row):
+        return round(distance(origin_point,row["point"]),1) if origin_point and row["point"] else None
+    if origin_point:
+        other=[r for r in other if r["point"]]
+    elif district:
+        other=[r for r in other if r["district"].casefold()==district.casefold()]
+    else:
+        other=[]
+    def ranked(rows):
+        return sorted(({**r,"km":km(r)} for r in rows),key=lambda r:(r["km"] is None,r["km"] or 0,r["code"]))
+    # Include nearby alternatives when a PIN has fewer than three listed counters.
+    nearby=ranked(other)[:3] if len(exact)<3 else []
+    return {"pin":pin, "district":district, "known":bool(origin or exact), "as_of":AS_OF,
+            "same_pin":len(exact),"centres":ranked(exact)+nearby}
+
+
+router=APIRouter(prefix="/citizen-api")
+
+
+@router.get("/packs")
+def public_packs():
+    return {"as_of":AS_OF,"products":list(PACKS.values())}
+
+
+@router.get("/references")
+def references(q: str=Query(min_length=1,max_length=240),limit: int=Query(default=8,ge=1,le=50)):
+    return search_names(q,limit)
+
+
+@router.get("/directory/{pin}")
+def centres_for_pin(pin: str):
+    if not re.fullmatch(r"[1-9]\d{5}",pin,flags=re.ASCII):
+        from fastapi import HTTPException
+        raise HTTPException(422,"Enter a six-digit PIN")
+    return directory(pin)
+
+
+@router.get("/districts")
+def districts():
+    return DISTRICTS
+
+
+@router.get("/districts/{name}")
+def district_centres(name: str):
+    from fastapi import HTTPException
+    if name not in DISTRICTS:
+        raise HTTPException(404, "Unknown district")
+    rows = sorted((dict(r,km=None) for r in CENTRES if r["district"] == name),
+                  key=lambda row:(row["pin"],row["code"]))
+    return {"centres":rows, "as_of":AS_OF, "same_pin":0, "known":True}

@@ -15,13 +15,16 @@ from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
+from dotenv import load_dotenv
+from citizen import routes as citizen_routes
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps
 import messaging
 from pydantic import BaseModel, Field
 
 ROOT = Path(__file__).resolve().parent
+load_dotenv(ROOT / ".env", encoding="utf-8-sig")
 DB = os.environ.get("DAWAGHAR_DB", str(ROOT / "pilot.sqlite3"))
 app = FastAPI(title="DawaGhar", version="0.1")
 CATALOG = [
@@ -96,13 +99,14 @@ def quote(room: str, basket: Basket):
     with closing(connect()) as db:
         room_exists(db, room)
         inventory = {(r["shop"],r["product"]):r for r in db.execute("SELECT * FROM stock WHERE room=?", (room,))}
+    quoted_at = time.time()
     stores, choices = [], [[] for line in basket.lines]
     for shop, name in enumerate(SHOPS):
         lines = []
         for index, item in enumerate(basket.lines):
             row = inventory[shop,item.product]
             needed = math.ceil(item.units / row["pack"])
-            age = int(time.time()-row["observed"])
+            age = max(0, int(quoted_at-row["observed"]))
             if age >= (21600 if row["packs"] == 0 else 43200):
                 status = "stale"
             elif row["packs"] < needed:
@@ -110,7 +114,7 @@ def quote(room: str, basket: Basket):
             else:
                 status = "confirmed"
                 choices[index].append((shop, needed*row["price"]))
-            lines.append(dict(product=item.product, presentation=" ".join(CATALOG[item.product][:2]), packs=needed, pack=row["pack"], price=row["price"],
+            lines.append(dict(product=item.product, presentation=" ".join(CATALOG[item.product][:2]), presentation_hi=f"{CATALOG[item.product][2]} {CATALOG[item.product][1]}", packs=needed, pack=row["pack"], price=row["price"],
                               amount=needed*row["price"], status=status, age=age, units=item.units))
         stores.append(dict(shop=shop,name=name,km=DISTANCES[shop],lines=lines,
                            complete=all(x["status"]=="confirmed" for x in lines),total=sum(x["amount"] for x in lines)))
@@ -125,7 +129,7 @@ def quote(room: str, basket: Basket):
     for plan in sorted(plans,key=lambda p:(len(p["stops"]),p["total"],p["distance"])):
         if not frontier or plan["total"] < frontier[-1]["total"]:
             frontier.append(plan)
-    return {"stores":stores,"cheapest":frontier[-1] if frontier else None,
+    return {"quoted_at":quoted_at,"stores":stores,"cheapest":frontier[-1] if frontier else None,
             "fewest":frontier[0] if frontier else None,"frontier":frontier}
 
 class Check(Line):
@@ -318,8 +322,87 @@ async def read_label(request:Request, cloud:bool=False, top:int=0, bottom:int=10
     except (httpx.HTTPError,KeyError,IndexError):
         raise HTTPException(503,"Photo reader unavailable. Enter the printed details.")
 
-from partners import routes
+from partners import routes, partner_rows, price_shops, solve_basket
 from reviews import routes as review_routes
+from references import PACKS, AS_OF, router as reference_routes
+
+
+class CounterLine(Line):
+    supplied: int = Field(ge=0, le=999)
+
+
+class CounterRequest(BaseModel):
+    room: str | None = Field(default=None, min_length=1, max_length=100)
+    pin: str | None = Field(default=None, pattern=r"^[1-9][0-9]{5}$")
+    lines: list[CounterLine] = Field(min_length=1, max_length=6)
+    counter_charge: int = Field(ge=0, le=10000000)
+    counter_fare: int = Field(ge=0, le=10000000)
+    first_fare: int = Field(ge=0, le=10000000)
+    extra_fare: int = Field(ge=0, le=10000000)
+
+
+@app.post("/api/counter-plan")
+def counter_plan(request: CounterRequest):
+    if bool(request.room) == bool(request.pin):
+        raise HTTPException(422, "Choose one inventory source")
+    if len({line.product for line in request.lines}) != len(request.lines):
+        raise HTTPException(422, "Combine duplicate medicines")
+    if any(line.supplied > line.units for line in request.lines) or not any(line.supplied for line in request.lines):
+        raise HTTPException(422, "Enter the confirmed quantity, up to the requested count")
+    if request.room:
+        with closing(connect()) as db:
+            room_exists(db, request.room)
+            stock = db.execute("SELECT * FROM stock WHERE room=?", (request.room,)).fetchall()
+        rows = [dict(row, id=row["shop"], name=SHOPS[row["shop"]], phone=None,
+                     address=None, latitude=None, longitude=None) for row in stock]
+    else:
+        rows = partner_rows(connect, request.pin)
+    now = time.time()
+
+    def scenario(items, use_counter):
+        shops = price_shops(rows, items, now)
+        plan = solve_basket(shops, len(items), True, request.extra_fare)
+        if plan is None:
+            return None
+        stops = len(plan["stops"])
+        fare = request.first_fare + (stops - 1) * request.extra_fare if stops else 0
+        fare += request.counter_fare if use_counter else 0
+        charge = request.counter_charge if use_counter else 0
+        return {**plan, "travel": fare, "counter_charge": charge, "total": plan["amount"] + fare + charge}
+
+    remaining = [Line(product=line.product, units=line.units-line.supplied)
+                 for line in request.lines if line.units > line.supplied]
+    result = {"as_of": now, "pharmacy": scenario(request.lines, False),
+              "combined": scenario(remaining, True), "remaining": remaining}
+    if not request.room:
+        pack_codes = {0:"23", 1:"240", 2:"511", 3:"145", 5:"264"}
+        def reference_cost(items):
+            lines = []
+            for item in items:
+                pack = PACKS.get(pack_codes.get(item.product))
+                if not pack:
+                    return None
+                pack_size = int(pack["pack"].split("'")[0])
+                count = (item.units + pack_size - 1) // pack_size
+                lines.append({"code":pack["code"], "name":pack["name"], "packs":count,
+                              "size":pack_size, "mrp":pack["mrp"], "cost":count * pack["mrp"]})
+            return {"lines":lines, "amount":sum(line["cost"] for line in lines)}
+        result["reference"] = {"date":AS_OF, "all":reference_cost(request.lines),
+                               "remaining":reference_cost(remaining)}
+    return result
+
+
 app.include_router(review_routes(connect, room_exists, authorize, read_photo_bytes, prepare_image, CATALOG))
 app.include_router(routes(connect, CATALOG))
+app.include_router(citizen_routes(connect))
+app.include_router(reference_routes)
+
+
+@app.get("/", include_in_schema=False)
+def landing(request: Request):
+    tools = {"scan", "desk", "public", "example"}
+    filename = "workspace.html" if tools.intersection(request.query_params) else "index.html"
+    return FileResponse(ROOT / "web" / filename)
+
+
 app.mount("/",StaticFiles(directory=ROOT / "web", html=True),name="web")
