@@ -47,6 +47,18 @@ try {
         await page.locator("#" + tool).click();
         await page.locator("#photo").waitFor();
         await check(tool);
+        if (tool === "scan") {
+          await page.locator("#photo").setInputFiles("samples/synthetic-label-500mg.png");
+          await page.locator(".scanFrame + details summary").click();
+          await page.locator(".scanFrame + details input[type=range]").first().fill("15");
+          await check("handwriting region");
+          if (lang === "hi" && width === 390 && process.env.DAWAGHAR_LAYOUT_SCREENSHOT) {
+            await page.locator(".scanFrame").scrollIntoViewIfNeeded();
+            await page.screenshot({path:process.env.DAWAGHAR_LAYOUT_SCREENSHOT});
+          }
+          await page.locator("#manualPhoto").click();
+          await check("manual photo review");
+        }
         await page.locator("#close").click();
       }
       const desk = await page.locator("#desk").getAttribute("href");

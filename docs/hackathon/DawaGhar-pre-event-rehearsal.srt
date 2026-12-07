@@ -1,0 +1,260 @@
+1
+00:00:00,000 --> 00:00:03,983
+A medicine finder can get the pack arithmetic
+right and
+
+2
+00:00:03,983 --> 00:00:07,965
+still answer the wrong question if it misreads
+the prescription.
+
+3
+00:00:07,965 --> 00:00:12,707
+DawaGhar now gives an unclear line a human
+review path before pricing.
+
+4
+00:00:12,707 --> 00:00:15,172
+This is the working pre-event build.
+
+5
+00:00:15,172 --> 00:00:19,534
+We will show what the readers got wrong on
+Indian handwriting,
+
+6
+00:00:19,534 --> 00:00:24,275
+then follow a citizen and a demo pharmacist
+through the actual application.
+
+7
+00:00:24,933 --> 00:00:29,897
+We used thirteen published image regions from
+four Indian hospitals.
+
+8
+00:00:29,897 --> 00:00:34,388
+The local Windows reader returned some text on
+five.
+
+9
+00:00:34,388 --> 00:00:40,770
+Three Trichy examples had a strength we could
+check against the author's explanation.
+
+10
+00:00:40,770 --> 00:00:44,788
+Windows recovered none of those three
+reference strengths.
+
+11
+00:00:44,788 --> 00:00:47,861
+In one run, Gemini recovered one.
+
+12
+00:00:47,861 --> 00:00:53,770
+These are deliberately difficult examples, and
+the score covers that one field.
+
+13
+00:00:53,770 --> 00:00:56,843
+It cannot establish general prescription
+accuracy.
+
+14
+00:00:57,533 --> 00:01:00,120
+Here the citizen opens the scanner.
+
+15
+00:01:00,120 --> 00:01:04,695
+For the filmed interaction we use a clearly
+marked synthetic prescription,
+
+16
+00:01:04,695 --> 00:01:08,078
+so the viewer can independently read the
+answer.
+
+17
+00:01:08,078 --> 00:01:13,051
+The citizen moves the lower edge to select the
+top medicine line.
+
+18
+00:01:13,051 --> 00:01:16,036
+The preview shows what will be shared.
+
+19
+00:01:16,036 --> 00:01:20,611
+The citizen explicitly sends the region to
+this room's demo pharmacist.
+
+20
+00:01:20,611 --> 00:01:25,983
+The cloud reader remains optional and requires
+a separate choice for each image.
+
+21
+00:01:26,667 --> 00:01:29,952
+The second browser is the pharmacist desk.
+
+22
+00:01:29,952 --> 00:01:34,988
+It receives only the selected region, and it
+has two choices.
+
+23
+00:01:34,988 --> 00:01:41,339
+If the tablet or total quantity is unclear,
+the operator asks for prescriber
+clarification.
+
+24
+00:01:41,339 --> 00:01:45,062
+Watch the reply appear on the citizen screen.
+
+25
+00:01:45,062 --> 00:01:47,909
+The basket stays as it was.
+
+26
+00:01:47,909 --> 00:01:52,507
+The server releases the shared image when the
+operator replies.
+
+27
+00:01:52,507 --> 00:01:57,106
+The citizen can dismiss the response or
+consult the prescriber.
+
+28
+00:01:57,800 --> 00:02:02,117
+For the other branch, the operator checks the
+legible
+
+29
+00:02:02,117 --> 00:02:06,888
+synthetic line and returns paracetamol five
+hundred milligrams, fifteen tablets.
+
+30
+00:02:06,888 --> 00:02:12,114
+The citizen sees the exact presentation and
+count before accepting them.
+
+31
+00:02:12,114 --> 00:02:15,068
+Only that click updates the basket.
+
+32
+00:02:15,068 --> 00:02:18,930
+With the second fictional medicine already
+present, the
+
+33
+00:02:18,930 --> 00:02:22,793
+complete one stop quote is seventy six rupees.
+
+34
+00:02:22,793 --> 00:02:27,564
+Both browser contexts are talking to the same
+running server.
+
+35
+00:02:28,267 --> 00:02:31,681
+In the separate stock rehearsal, the
+additional stop
+
+36
+00:02:31,681 --> 00:02:35,096
+costs twelve rupees and the budget is sixty.
+
+37
+00:02:35,096 --> 00:02:40,921
+A two shop basket with forty eight rupees of
+medicines costs sixty including travel.
+
+38
+00:02:40,921 --> 00:02:44,737
+When a store confirms the second medicine is
+available,
+
+39
+00:02:44,737 --> 00:02:49,357
+a single shop can fill the same basket for
+fifty six.
+
+40
+00:02:49,357 --> 00:02:52,370
+Four rupees remain in the fictional budget.
+
+41
+00:02:52,370 --> 00:02:56,186
+There has been no purchase or measured patient
+saving.
+
+42
+00:02:56,867 --> 00:03:00,774
+The browser crops the selected area before
+upload.
+
+43
+00:03:00,774 --> 00:03:06,520
+FastAPI decodes the image, removes metadata
+and keeps the crop in memory.
+
+44
+00:03:06,520 --> 00:03:13,186
+The private operator link is required to read
+the image or send an answer.
+
+45
+00:03:13,186 --> 00:03:15,714
+A reply releases the image.
+
+46
+00:03:15,714 --> 00:03:19,162
+A cancelled or expired request is removed.
+
+47
+00:03:19,162 --> 00:03:25,368
+Server sent events refresh the two screens,
+and pricing continues to use independent,
+
+48
+00:03:25,368 --> 00:03:28,356
+time stamped stock observations in SQLite.
+
+49
+00:03:29,067 --> 00:03:34,437
+The pharmacist review and basket comparison
+you have seen are pre-event work.
+
+50
+00:03:34,437 --> 00:03:38,518
+The proposed hackathon extension is on the
+shop side.
+
+51
+00:03:38,518 --> 00:03:43,459
+Photograph a shelf count card, review exact
+pack quantities and prices,
+
+52
+00:03:43,459 --> 00:03:46,681
+and publish them to the shared directory.
+
+53
+00:03:46,681 --> 00:03:50,763
+Compare time to a correct update against
+manual entry.
+
+54
+00:03:50,763 --> 00:03:54,415
+Capture that new implementation, its failures
+and its
+
+55
+00:03:54,415 --> 00:03:58,496
+measured result during the event for the
+actual submission.

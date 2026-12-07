@@ -5,7 +5,8 @@
     "build": "tsc --noEmit && esbuild frontend/trip.tsx --bundle --minify --legal-comments=eof --target=es2020 --define:process.env.NODE_ENV=\\\"production\\\" --outfile=web/trip.js",
     "test:layout": "node frontend/check-layout.mjs",
     "test:presentation": "node frontend/check-presentation.mjs",
-    "test:live": "node frontend/check-live.mjs"
+    "test:live": "node frontend/check-live.mjs",
+    "test:handwriting": "node frontend/check-handwriting.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

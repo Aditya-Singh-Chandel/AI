@@ -2,7 +2,7 @@ FROM python:3.12-slim
 WORKDIR /srv/dawaghar
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && useradd --create-home app && mkdir /data && chown app:app /data
-COPY app.py partners.py messaging.py invite_partner.py ./
+COPY app.py partners.py messaging.py reviews.py invite_partner.py ./
 COPY web ./web
 USER app
 ENV DAWAGHAR_DB=/data/pilot.sqlite3

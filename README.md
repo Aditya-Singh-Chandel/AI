@@ -2,7 +2,11 @@
 
 [Owner’s handbook](docs/OWNER_GUIDE.md) covers setup, architecture, worked examples, judging questions and the event finish checklist.
 
-**24-hour judging entry point:** [Live walkthrough](http://127.0.0.1:8766/judge.html) and [three-minute presentation guide](JUDGING.md). The walkthrough works on one laptop with simulated pharmacy replies.
+**AI Kaushal 2026** — [Event rules, weighted rubric, decks and rehearsal video](JUDGING.md). The participant guide accepts only features newly developed during the event for the demo and submission. The 7 December build is the pre-event baseline.
+
+**Handwritten prescriptions.** Open [the scanner](http://127.0.0.1:8766/?scan=1) to focus on a line, review an OCR draft, or share only the selected crop with the isolated demo pharmacist. A second browser can return an exact tablet and count or request prescriber clarification. The citizen accepts a correction before repricing. Crops expire after 15 minutes and are released on reply or cancellation. [India-only handwriting evaluation and reproduction](docs/HANDWRITING_INDIA.md)
+
+**Basket walkthrough.** [Open the existing rehearsal](http://127.0.0.1:8766/judge.html) to try the synthetic stock and travel decisions on one laptop.
 
 Open **http://127.0.0.1:8766** on the computer running the app. The local rehearsal combines a bilingual citizen interface, whole-pack basket comparison, a chemist desk, live updates and a sourced public catalogue. The three shops, distances and prices are fictional. Every new citizen browser session gets isolated inventory.
 
@@ -10,7 +14,7 @@ Open **http://127.0.0.1:8766** on the computer running the app. The local rehear
 
 The citizen finder and live walkthrough price every feasible stop-count option using whole packs, confirmed quantities and an optional user-entered travel cost per additional stop. The first trip is common to all plans and excluded. For the fictional example, try ₹12 per extra stop and ₹60 available. The two-shop plan initially costs ₹60 overall. Confirming the ten-tablet pack at Gomti Care makes its one-shop total ₹56. Entering 81 tablets exposes the no-complete-basket state.
 
-**Image input.** Scan prescription → Use a sample prescription → Read image runs local Windows OCR on a bundled two-line image. Only complete recognized presentation and quantity fields prefill the review controls. The user approves additions before basket pricing.
+**Image input.** Scan prescription → Use a sample prescription → Read image runs local Windows OCR on a bundled two-line image. Exact, complete lines can prefill that synthetic exercise. For uploaded images the user must choose or enter each medicine and quantity. An unresolved line can be handed to the demo pharmacist or explicitly omitted from a labelled partial quote.
 
 **Reproducible scale check.** Run `.pilot/Scripts/python scale_check.py` to exercise the partner API with six prescription lines and 5, 25 and 100 synthetic pharmacies. Each run checks the best single-stop total and the cheapest multi-stop total against independent arithmetic. Timings cover sequential in-process requests on the local machine.
 

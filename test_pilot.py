@@ -102,6 +102,39 @@ class PilotTests(unittest.TestCase):
             self.assertEqual(self.client.post(self.base+"/quote",json={"lines":lines}).status_code,422)
         self.assertEqual(self.client.post("/api/read-label",content=b"invalid image").status_code,422)
 
+    def test_ocr_uses_upright_selected_region_and_removes_metadata(self):
+        import base64
+        import io
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+        from PIL import Image
+
+        # Orientation 6 rotates the stored left half into the displayed top half.
+        source = Image.new("RGB", (60, 100), (230, 230, 230))
+        source.paste((90, 90, 90), (0, 0, 30, 100))
+        source.paste((125, 125, 125), (0, 50, 30, 100))
+        exif = Image.Exif()
+        exif[274] = 6
+        exif[315] = "fixture metadata"
+        buf = io.BytesIO()
+        source.save(buf, format="PNG", exif=exif)
+        raw = buf.getvalue()
+        for query in ("top=60&bottom=60", "top=-1", "bottom=101"):
+            self.assertEqual(self.client.post("/api/read-label?"+query, content=raw).status_code, 422)
+        model = SimpleNamespace(raise_for_status=lambda: None, json=lambda: {
+            "candidates": [{"content": {"parts": [{"text": "?"}]}}]})
+        post = AsyncMock(return_value=model)
+        with patch.dict(os.environ, GEMINI_API_KEY="fixture"), patch("app.httpx.AsyncClient.post", post):
+            result = self.client.post("/api/read-label?cloud=true&top=0&bottom=50&enhance=true", content=raw)
+        self.assertEqual(result.json(), {"text": "?"})
+        parts = post.await_args.kwargs["json"]["contents"][0]["parts"]
+        jpeg = base64.b64decode(parts[1]["inline_data"]["data"])
+        with Image.open(io.BytesIO(jpeg)) as prepared:
+            self.assertEqual(prepared.size, (100, 30))
+            self.assertFalse(prepared.getexif())
+            self.assertGreater(prepared.getpixel((10, 15))[0], 245)
+            self.assertLess(prepared.getpixel((90, 15))[0], 10)
+
     def test_district_reports_count_replies_in_window(self):
         url="/api/v1/govt/shortages"
         params={"room":self.session["room"]}
@@ -134,6 +167,42 @@ class PilotTests(unittest.TestCase):
             signature=hmac.new(b"fixture",raw,hashlib.sha256).hexdigest()
             self.assertEqual(self.client.post(endpoint,content=raw,headers={"X-Hub-Signature-256":"sha256="+signature}).status_code,200)
         self.assertEqual(self.quote()["stores"][0]["lines"][1]["status"],"insufficient")
+
+    def test_handwriting_review_scope_answer_and_expiry(self):
+        from uuid import uuid4
+        import reviews
+        base = self.base + "/line-review"
+        path = base + "/" + str(uuid4())
+        image = (Path(__file__).parent / "samples" / "synthetic-label-500mg.png").read_bytes()
+        self.assertIsNone(self.client.get(base).json())
+        pending = self.client.post(path, content=image).json()
+        self.assertEqual(pending["status"], "pending")
+        self.assertEqual(self.client.post(path, content=image).json(), pending)
+        self.assertEqual(self.client.post(base + "/" + str(uuid4()), content=image).status_code, 409)
+        self.assertEqual(self.client.get(path + "/image").status_code, 403)
+        preview = self.client.get(path + "/image", headers=self.headers)
+        self.assertEqual(preview.status_code, 200)
+        self.assertEqual(preview.headers["cache-control"], "no-store")
+        other = self.client.post("/api/rooms").json()
+        self.assertIsNone(self.client.get("/api/"+other["room"]+"/line-review").json())
+        self.assertEqual(self.client.post(path + "/answer", json={}, headers={"X-Operator":other["operator"]}).status_code, 403)
+        for invalid in ({"product":0}, {"units":5}, {"product":6,"units":1}, {"product":0,"units":0}):
+            self.assertEqual(self.client.post(path + "/answer", json=invalid, headers=self.headers).status_code, 422)
+        reviewed = self.client.post(path + "/answer", json={"product":0,"units":7}, headers=self.headers).json()
+        self.assertEqual((reviewed["status"], reviewed["units"]), ("reviewed",7))
+        self.assertEqual(self.client.get(path + "/image", headers=self.headers).status_code, 410)
+        self.assertEqual(self.client.post(path + "/answer", json={}, headers=self.headers).status_code, 409)
+        self.assertTrue(self.client.delete(path).json()["removed"])
+        path = base + "/" + str(uuid4())
+        pending = self.client.post(path, content=image).json()
+        result = self.client.post(path + "/answer", json={}, headers=self.headers).json()
+        self.assertEqual((result["status"],result["product"],result["units"]), ("clarify",None,None))
+        self.client.delete(path).raise_for_status()
+        path = base + "/" + str(uuid4())
+        expires = self.client.post(path, content=image).json()["expires"]
+        with patch.object(reviews.time, "time", return_value=expires + 1):
+            self.assertIsNone(self.client.get(base).json())
+            self.assertEqual(self.client.get(path + "/image",headers=self.headers).status_code, 404)
 
 if __name__=="__main__":
     unittest.main()

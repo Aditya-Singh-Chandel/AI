@@ -1,6 +1,6 @@
 # DawaGhar submitted scope and implementation
 
-Use the technical brief (01), UI and API specification (02), architecture diagram (03), operational sequence (04) and agent flow (05) as the baseline for changes. This map records what a judge can exercise in the 24-hour build. Revisit the relevant row whenever an implementation or claim changes.
+Use the technical brief (01), UI and API specification (02), architecture diagram (03), operational sequence (04) and agent flow (05) as the original design baseline. The map below records features that already existed before the December event. The [event guide](JUDGING.md) tracks the participant-guide eligibility rule, new-work scope and presentation materials.
 
 | Submitted commitment | Current entry point and behavior | Gap or deliberate change |
 |---|---|---|

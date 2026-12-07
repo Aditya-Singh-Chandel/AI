@@ -2,6 +2,8 @@
 
 **AI Kaushal Hackathon · Affordable Medicine Discovery · 6 December 2026**
 
+**7 December update.** This handbook describes the pre-existing pilot. For the event’s new-work rule, current presentation files, additional handwriting review and verified limits, use the [event guide](../JUDGING.md) and [Indian handwriting evaluation](HANDWRITING_INDIA.md).
+
 DawaGhar helps a citizen decide where to take a prescription. It reads medicine names, asks the citizen to confirm what was read, compares the cost of the required packs, and shows how the answer changes when a pharmacy confirms stock. The 24-hour demonstration works on one Windows laptop. One person can operate the citizen screen and the simulated pharmacy.
 
 **If you have ten minutes:** start with chapter 1, work the example in chapter 3, then perform chapter 4. **If a judge asks for evidence:** use chapters 6–8. **To decide what to finish:** use chapter 10.

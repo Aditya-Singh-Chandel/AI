@@ -1,34 +1,67 @@
-# DawaGhar judging guide
+# DawaGhar at AI Kaushal 2026
 
-**Open the walkthrough at http://127.0.0.1:8766/judge.html.** The judge can operate both sides of the stock check on one laptop. Start the local server with start.ps1 if needed. The judging path uses local data, Windows OCR and the running backend. No external account, outbound message, pharmacy recruitment or patient record is required.
+The participant guide sets the build window at **11:00 AM IST on 8 December to 11:00 AM IST on 9 December 2026**. Page 2 allows an existing project and limits the demo and submission to features newly developed during the event. The 7 December repository, handwriting changes and recordings are preparation. The organizer will announce the slides/docs submission format on the day. Registration is at 8:00 AM IST on 8 December at IIIT Lucknow. Bring the Luma QR, eligibility proof, laptop, charger and adapters.
 
-## Three minutes on stage
+## Files for the team
 
-| Time | Do this | Point to make |
-|---|---|---|
-| 0:00–0:35 | Show the two prescription lines and the two plans. | Fifteen tablets require two ten-tablet packs. The simulated one-stop trip costs ₹76. Splitting the purchase costs ₹48. A citizen can see what the extra stop actually saves. |
-| 0:35–1:00 | Let a judge confirm the pack at Gomti Care. | A genuine API write updates this session. The one-stop plan falls to ₹56. The remaining premium for avoiding a second stop is ₹8. |
-| 1:00–1:30 | Request 11 tablets of the second medicine. | The shop confirmed one ten-tablet pack. The one-stop option moves to another shop at ₹88. Comparing that total to the original ₹76 as a saving would be misleading because the quantity changed. |
-| 1:30–2:00 | Select the 650 mg strip and read the image. | Windows OCR reads a synthetic label. The app detects the disagreement with the 500 mg line and requests pharmacist review. A failed read produces an uncertain result. |
-| 2:00–2:35 | Show the generic reference, then the public programme drawer in the main finder if asked. | The manufacturer identifies the standard tablet's composition. The government list identifies a generic presentation. Each source has a different role. Prices and stock in this walkthrough are fictional. |
-| 2:35–3:00 | Download the run evidence. Offer the judge “Start fresh” and “Report sold out.” | The exported record preserves quantities, responses, store observations and calculated totals for independent inspection. |
+| File | Use |
+|---|---|
+| [Working prototype presentation](docs/hackathon/DawaGhar-working-demo.pptx) | Rehearse the implemented citizen and demo-pharmacist flow, the India-only handwriting findings and the quote arithmetic. |
+| [Narrated practice video](docs/hackathon/DawaGhar-pre-event-rehearsal.mp4) and [English captions](docs/hackathon/DawaGhar-pre-event-rehearsal.srt) | Play locally with both files in the same folder. The recording shows the 7 December build. |
+| [Editable event deck](docs/hackathon/DawaGhar-event-deck.pptx) | A proposed new partner feature, with room for the venue build, measurements and screenshots. Replace prompts with observed results. |
+| [Indian handwriting evidence](docs/HANDWRITING_INDIA.md) | Source pages, image-selection rules, scored fields, limits and reproduction commands. |
+| [Owner’s guide](docs/OWNER_GUIDE.md) | Existing backend, frontend, partner directory, OCR, health-programme references and worked basket arithmetic. |
 
-## Evidence for judging
+## What already exists on 7 December
 
-- **Completeness.** Single-screen replay, editable basket in the main finder, Hindi UI, photo reading, scheme references and a working chemist desk. Use the bundled WebM if the venue or projector interrupts the session.
-- **Technical execution.** The walkthrough invokes the application's normal quote, stock-request, operator reply and photo-reading endpoints. Confirming and declining lead to distinct persisted stock states in an isolated room. Opening the main finder and switching to its chemist desk also demonstrates the separate SSE flow.
-- **Differentiation.** A judge can change the quantity after the pharmacy confirms and immediately see why a previously attractive trip is infeasible. Compare options for the whole prescription.
-- **Outcome.** The ₹20 difference applies to the unchanged simulated one-stop basket. An independent arithmetic benchmark passed 144 of 144 synthetic cases across pack boundaries, insufficient quantities, pending, confirmed and sold-out states. Median 3.61 ms and p95 7.23 ms were measured on the development laptop with an in-process HTTP client. These results describe software correctness and local processing time. Patient savings, uptake and field latency remain unmeasured.
-- **Path to production.** Show the optional partner portal, scoped invitation, stock CSV import, opt-out and PIN lookup if asked. Verified partner observations can enter the same product experience without an ERP integration. The current directory and rehearsal are separate, as are their stock services. Credentialed Meta delivery, public deployment and regional adoption are future validation steps.
-- **Responsible AI.** AI transcribes the image. Product identity, pack arithmetic, availability and currency are handled in code. The app supports a manual review, an explicit uncertain state, local image processing and Hindi labels. The medicine finder has a source-backed standard CALPOL tablet lookup and leaves the fast-release and suspension variants unresolved.
+The original source snapshot is Git commit `80decf8e682733e622160773ea020ef71c07060f`. It includes the finder, printed-label reader, React comparison, programme lookup, district reports, chemist stock replies and partner inventory. The pre-event working tree adds handwriting region selection, opt-in per image, partial-basket disclosure and a temporary pharmacist line review. Record the exact starting revision **and working-tree changes** at the venue. A diff from the original commit alone includes pre-event work.
 
-## Reproduce the results
+| Path | What the code actually does |
+|---|---|
+| `app.py`, `frontend/trip.tsx` | FastAPI checks fresh whole-pack availability in SQLite and computes feasible allocations. React prices additional stops and budget in the browser. Each prescription line is allocated to one shop. |
+| `reviews.py`, `web/line-review.js`, `web/app.js` | The citizen submits the chosen image region to the isolated room. The operator can return a supported tablet and quantity or request clarification. The citizen accepts a correction before a quote changes. |
+| `partners.py`, `web/partners.js` | The invited shop owns its shared listing and revisioned stock rows. Public PIN search uses these observations. The six-line partner optimizer uses subsets of covered items. |
+| `messaging.py`, `windows_ocr.ps1` | Optional single-handset WhatsApp adapter and local Windows text reader. Gemini requires per-image opt-in and a working network connection. |
+| `web/edl.js`, `web/pmbjp.json`, `import_catalog.py` | Dated programme references and public catalogue. Entries do not establish local availability or a current retail price. |
+| `web/shortages.js`, `web/sw.js` | District counts represent explicit rehearsal replies. The service worker caches public assets and an offline notice. |
 
-Run these commands from the project directory with the installed Windows environment:
+## Recommended feature to build at the venue
 
-```powershell
-.\.pilot\Scripts\python -m unittest -v test_pilot
-.\.pilot\Scripts\python benchmark.py
-```
+**Photograph a shelf-count card and publish its reviewed rows to shared partner inventory.** The current partner desk already supports manual and CSV updates. A clearly labelled synthetic pharmacy and two cards give the team an honest test. The new feature belongs on the partner side, where a single reviewed stock update can change what citizens find.
 
-The benchmark uses a temporary database. It checks both optimization preferences for every case against independently calculated fixture totals. Before presenting, confirm the server opens, run one scan on this laptop, and play the backup video once with the projector. Desktop Hackathon contains the portable source ZIP and video. The source ZIP requires Python and dependencies on a fresh laptop. **PILOT_CHECKLIST.md is a post-hackathon roadmap.**
+Prepare two unfamiliar paper count cards of comparable difficulty at the venue. Include presentation, tablets per pack, packs physically observed and rupees per pack. Keep a separate answer key. A purchase invoice alone cannot establish how many packs remain on the shelf.
+
+1. Build the partner upload and row review. Keep the observed image text visible beside each candidate. Leave an uncertain release marker, decimal or pack count unresolved.
+2. Publish through the existing invited shop inventory endpoint with its revision check. Test edits, zero stock, duplicate rows, replay, withdrawal and a conflicting update from another tab. Refresh from a separate citizen browser and compare the published rows with the answer key.
+3. Time manual entry and photo review on matched cards. Alternate which method goes first. Record operator role, rows, corrections, correct completions, elapsed seconds and failures. Report paired times for correct completions and show the success denominator for both methods.
+4. Freeze scope once both a clean import and a blocked uncertain row work from the real UI. Capture the newly built screens and the exact build revision. Remove unused template pages and prompts.
+
+## Evidence for each weighted criterion
+
+| Official criterion | Weight | Evidence to capture during the event |
+|---|---:|---|
+| Outcome Against the Use Case | 20% | Time to a correct published update, paired with manual entry. Show the sample size, correct/attempted and any failures. |
+| Technical Execution & Architecture | 20% | Trace one photographed row through OCR, exact field review, validation, authenticated write, revision check and citizen readback. Identify reused and new components. |
+| Working Solution & Completeness | 20% | Show a fresh browser session, an actual save, independent readback and recovery from one failed read. |
+| Innovation & Differentiation | 15% | Demonstrate a concrete difference from today’s typed or CSV entry. Let a reviewer change a misread field and inspect the resulting stock. |
+| Scalability & Path to Production | 15% | Measure work per card, operator time, actual provider calls and update frequency. Explain how one consenting shop could verify stock quality before expansion. |
+| Responsible AI Implementation | 10% | Demonstrate an unresolved field, no write before review, Hindi controls and the effect of a concurrent edit. Use cropped, permissioned material. |
+
+## Four-minute event recording
+
+| Time | What to put on camera |
+|---|---|
+| 0:00–0:30 | Identify who does the task, show the new feature and define the measured outcome. |
+| 0:30–1:05 | Explain the implemented architecture using one row. Name the new components and their inputs. |
+| 1:05–2:20 | Film the working new flow from a photo through reviewed publish and independent readback. |
+| 2:20–3:05 | Show an unclear value or concurrent write. Let the audience see the application decline to publish until review. |
+| 3:05–3:40 | Show actual paired results, errors, sample size, what the team measured, and the sample’s limits. |
+| 3:40–4:00 | State the cost or operational constraint and the first pilot action. |
+
+Suggested time allocation in IST: 8 December 11:00–13:00 choose the venue scope and baseline, 13:00–19:00 build the vertical slice, 19:00–23:00 close the failure paths, then use the overnight window for trials and fixes. On 9 December aim to freeze by 07:00, record and edit by 09:30, and use the remaining time for playback, format, access and upload checks. Follow the organizer’s on-day instructions and retain the receipt.
+
+## Verified pre-event capabilities and limits
+
+The synthetic one-stop example changes from ₹76 to ₹56 after the pharmacy confirms the same basket. The two-stop medicine cost is ₹48. At ₹12 extra travel, the split trip costs ₹60. These are arithmetic results for fictional stock. Site adoption, fulfilled pickups, patient savings and pharmacy labour savings require separate measurements.
+
+The baseline check covered the backend tests, 144 synthetic pricing cases, five cases at each of 5, 25 and 100 synthetic pharmacies, bilingual browser checks, a two-context pharmacist review, printed and handwritten OCR and a comparison with the official public catalogue. The dated catalogue contains 2,111 distinct codes. The local pilot database had zero listed real partner shops and zero partner observations on 7 December. Actual WhatsApp delivery, a live pharmacist’s clinical interpretation and real patient outcomes remain unverified.

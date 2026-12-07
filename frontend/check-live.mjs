@@ -57,8 +57,8 @@ try {
       assert.ok(crop,"Source image unavailable");
       await page.locator("#readPublic").click();
       try {
-        if(cloud) await page.locator("#cloud").check({timeout:5000});
         await page.locator("#photo").setInputFiles({name:"published-product.png",mimeType:"image/png",buffer:crop});
+        if(cloud) await page.locator("#cloud").check({timeout:5000});
         const pending=page.waitForResponse(r=>r.url().endsWith("/api/read-label?cloud="+cloud));
         await page.locator("#read").click();
         const r=await pending;assert.equal(r.status(),200);

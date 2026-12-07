@@ -1,5 +1,7 @@
 # Live acceptance and configuration
 
+The 7 December rerun checked the public catalogue against the live PIB annexure and read the public product-name crop with both Windows and Gemini. For real Indian prescription handwriting, the separate [handwriting report](HANDWRITING_INDIA.md) gives the substantially different results and the new two-browser review workflow.
+
 On 6 December 2026 the visible Chromium test ran against the local FastAPI server. Open [Partner pharmacies](http://127.0.0.1:8766/partners.html) and select **Public catalogue** for the real-data presentation. The root finder and judge walkthrough use rehearsal inventory.
 
 | Check | Result | Evidence |
