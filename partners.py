@@ -1,0 +1,209 @@
+"""Shared partner inventory. Independent of each citizen's synthetic rehearsal."""
+import csv
+import hashlib
+import hmac
+import io
+import math
+import secrets
+import time
+from contextlib import closing
+from decimal import Decimal, InvalidOperation
+
+from fastapi import APIRouter, Header, HTTPException
+from pydantic import BaseModel, Field
+
+
+class Pharmacy(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+    address: str = Field(min_length=5, max_length=240)
+    pin: str = Field(pattern=r"^[1-9][0-9]{5}$")
+    phone: str = Field(pattern=r"^\+91[6-9][0-9]{9}$")
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    opted_in: bool
+
+
+class Upload(BaseModel):
+    csv_text: str = Field(min_length=1, max_length=32000)
+    revision: int = Field(ge=0)
+
+
+class RequestedItem(BaseModel):
+    product: int = Field(ge=0)
+    units: int = Field(ge=1, le=999)
+
+
+class Trip(BaseModel):
+    pin: str = Field(pattern=r"^[1-9][0-9]{5}$")
+    items: list[RequestedItem] = Field(min_length=1, max_length=6)
+
+
+def digest(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def setup(connect):
+    with closing(connect()) as db:
+        db.executescript("""
+        CREATE TABLE IF NOT EXISTS partners(
+          id INTEGER PRIMARY KEY, secret TEXT UNIQUE, name TEXT, address TEXT, pin TEXT,
+          phone TEXT, latitude REAL, longitude REAL, active INTEGER DEFAULT 0, revision INTEGER DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS partner_stock(
+          shop INTEGER, product INTEGER, pack INTEGER, packs INTEGER, price INTEGER, observed REAL,
+          PRIMARY KEY(shop,product));
+        """)
+
+
+def invite(connect):
+    token = secrets.token_urlsafe(32)
+    with closing(connect()) as db, db:
+        db.execute("INSERT INTO partners(secret) VALUES(?)", (digest(token),))
+    return token
+
+
+def account(db, token):
+    row = db.execute("SELECT * FROM partners WHERE secret=?", (digest(token),)).fetchone()
+    if not row or not hmac.compare_digest(row["secret"], digest(token)):
+        raise HTTPException(403, "A pharmacy invitation is required")
+    return row
+
+
+def parse_inventory(value, catalog):
+    reader = csv.DictReader(io.StringIO(value.strip()))
+    fields = ["product_id", "tablets_per_pack", "packs_available", "pack_price_inr"]
+    if reader.fieldnames != fields:
+        raise HTTPException(422, "Use the columns from the CSV template in the same order")
+    updates = {}
+    for line, row in enumerate(reader, 2):
+        try:
+            product, pack, packs = (int(row[k]) for k in fields[:3])
+            amount = Decimal(row[fields[3]]) * 100
+            if (None in row or product in updates or not 0 <= product < len(catalog)
+                    or not 1 <= pack <= 999 or not 0 <= packs <= 100000 or not amount.is_finite()
+                    or not 0 < amount <= 10000000 or amount != int(amount)):
+                raise ValueError()
+            updates[product] = (product, pack, packs, int(amount))
+        except (ValueError, TypeError, InvalidOperation):
+            raise HTTPException(422, f"Check product, quantity and price on row {line}")
+    if not updates:
+        raise HTTPException(422, "Add at least one stock row")
+    return updates.values()
+
+
+def routes(connect, catalog):
+    setup(connect)
+    router = APIRouter(prefix="/partner-api")
+
+    @router.get("/account")
+    def profile(x_partner: str = Header(default="")):
+        with closing(connect()) as db:
+            row = account(db, x_partner)
+            result={k: row[k] for k in ("name","address","pin","phone","latitude","longitude","active","revision")}
+            result["inventory"]=[dict(r) for r in db.execute(
+                "SELECT product,pack,packs,price,observed FROM partner_stock WHERE shop=? ORDER BY product",(row["id"],))]
+            return result
+
+    @router.post("/profile")
+    def save_profile(profile: Pharmacy, x_partner: str = Header(default="")):
+        with closing(connect()) as db, db:
+            row = account(db, x_partner)
+            db.execute("""UPDATE partners SET name=?,address=?,pin=?,phone=?,latitude=?,longitude=?,active=?
+                          WHERE id=?""",(profile.name.strip(),profile.address.strip(),profile.pin,profile.phone,
+                                         profile.latitude,profile.longitude,profile.opted_in,row["id"]))
+        return {"saved": True}
+
+    @router.post("/inventory")
+    def inventory(upload: Upload, x_partner: str = Header(default="")):
+        with closing(connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            row = account(db, x_partner)
+            if not row["active"]: raise HTTPException(409,"Publish your pharmacy profile first")
+            if row["revision"] != upload.revision: raise HTTPException(409,"Inventory changed. Reopen the desk before confirming.")
+            rows = parse_inventory(upload.csv_text, catalog)
+            now = time.time()
+            db.executemany("INSERT OR REPLACE INTO partner_stock VALUES(?,?,?,?,?,?)",
+                           [(row["id"],*item,now) for item in rows])
+            db.execute("UPDATE partners SET revision=revision+1 WHERE id=?", (row["id"],))
+        return {"saved":len(rows), "revision":upload.revision+1}
+
+    @router.get("/nearby")
+    def nearby(product: int, units: int, pin: str, latitude: float | None=None, longitude: float | None=None):
+        if not (0<=product<len(catalog) and 1<=units<=999 and len(pin)==6 and pin.isascii() and pin.isdigit()):
+            raise HTTPException(422,"Check the PIN, medicine and quantity")
+        if ((latitude is None)!=(longitude is None) or
+                latitude is not None and not (-90<=latitude<=90 and -180<=longitude<=180)):
+            raise HTTPException(422,"Invalid location")
+        with closing(connect()) as db:
+            rows=db.execute("""SELECT p.name,p.address,p.phone,p.latitude,p.longitude,
+                                      s.pack,s.packs,s.price,s.observed FROM partners p
+                               LEFT JOIN partner_stock s ON s.shop=p.id AND s.product=?
+                               WHERE p.active=1 AND p.pin=?""",(product,pin)).fetchall()
+        offers=[]
+        for row in rows:
+            offer=dict(row)
+            offer["status"]="unknown"
+            offer["total"]=None
+            if row["observed"] is not None:
+                age=time.time()-row["observed"]
+                needed=math.ceil(units/row["pack"])
+                if age >= (21600 if row["packs"]==0 else 43200): offer["status"]="stale"
+                elif needed>row["packs"]: offer["status"]="insufficient"
+                else:
+                    offer.update(status="confirmed",total=needed*row["price"],needed=needed)
+            offer.pop("packs")
+            if latitude is not None:
+                delta_lat=math.radians(row["latitude"]-latitude)
+                delta_lon=math.radians(row["longitude"]-longitude)
+                a=math.sin(delta_lat/2)**2+math.cos(math.radians(latitude))*math.cos(math.radians(row["latitude"]))*math.sin(delta_lon/2)**2
+                offer["km"]=round(12742*math.asin(math.sqrt(min(1,a))),2)
+            offers.append(offer)
+        return sorted(offers,key=lambda o:(o["total"] is None,o["total"] or 0,o.get("km",0),o["name"]))
+
+    @router.post("/trip")
+    def trip(request: Trip):
+        products = [item.product for item in request.items]
+        if max(products)>=len(catalog) or len(products)!=len(set(products)):
+            raise HTTPException(422,"Select distinct catalogue items")
+        with closing(connect()) as db:
+            rows=db.execute("""SELECT p.id,p.name,p.address,p.phone,p.latitude,p.longitude,
+                                      s.product,s.pack,s.packs,s.price,s.observed
+                               FROM partners p JOIN partner_stock s ON s.shop=p.id
+                               WHERE p.pin=? AND p.active=1 ORDER BY p.id""",(request.pin,)).fetchall()
+        shops={}
+        now=time.time()
+        for row in rows:
+            if row["product"] not in products or now-row["observed"]>=43200: continue
+            index=products.index(row["product"])
+            packs=math.ceil(request.items[index].units/row["pack"])
+            if packs>row["packs"]: continue
+            shop=shops.setdefault(row["id"],{"name":row["name"],"phone":row["phone"],"address":row["address"],
+                                            "latitude":row["latitude"],"longitude":row["longitude"],"lines":{}})
+            shop["lines"][index]={"product":row["product"],"packs":packs,"pack":row["pack"],"amount":packs*row["price"],"observed":row["observed"]}
+        full=(1<<len(products))-1
+        def solve(cost_first):
+            # One state per covered subset. Each shop contributes at most one stop.
+            best={0:(0,[])}
+            def rank(cost,stops): return (cost,len(stops)) if cost_first else (len(stops),cost)
+            for shop in shops.values():
+                available=sum(1<<i for i in shop["lines"])
+                prices={0:0}
+                for index,line in shop["lines"].items():
+                    prices.update({mask | (1<<index):amount+line["amount"] for mask,amount in prices.items()})
+                for covered,(cost,stops) in list(best.items()):
+                    remaining=available & ~covered
+                    subset=remaining
+                    while subset:
+                        total=cost+prices[subset]
+                        prior=best.get(covered|subset)
+                        new_count=len(stops)+1
+                        score=(total,new_count) if cost_first else (new_count,total)
+                        if prior is None or score<rank(*prior):
+                            chosen=[line for i,line in shop["lines"].items() if subset & (1<<i)]
+                            best[covered|subset]=(total,stops+[{**shop,"lines":chosen}])
+                        subset=(subset-1)&remaining
+            if full in best:
+                amount,stops=best[full]
+                return {"amount":amount,"stops":stops}
+        return {"fewest":solve(False),"cheapest":solve(True)}
+
+    return router

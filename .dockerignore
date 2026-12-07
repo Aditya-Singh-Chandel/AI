@@ -1,0 +1,9 @@
+**
+!Dockerfile
+!requirements.txt
+!app.py
+!partners.py
+!messaging.py
+!invite_partner.py
+!web/
+!web/**

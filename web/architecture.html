@@ -1,0 +1,25 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>DawaGhar · Architecture</title><link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><a class="brand" href="/"><span class="cross">✚</span>DawaGhar</a>
+  <nav><button id="language">हिन्दी</button><a class="action" href="/judge.html" data-en="Live walkthrough" data-hi="लाइव डेमो">Live walkthrough</a></nav>
+</header>
+<main class="stack">
+  <h1 data-en="How a pharmacy reply changes the trip" data-hi="दुकान के जवाब से यात्रा कैसे बदलती है">How a pharmacy reply changes the trip</h1>
+  <section class="panel stack"><h2 data-en="From prescription to quote" data-hi="पर्चे से कीमत तक"></h2>
+    <ol class="stack">
+      <li data-en="The citizen confirms the medicine and quantity. The browser sends presentation IDs and tablet counts to FastAPI." data-hi="नागरिक दवा और संख्या की पुष्टि करता है। ब्राउज़र दवा की आईडी और गोलियों की संख्या FastAPI को भेजता है।"></li>
+      <li data-en="FastAPI reads observations from SQLite, excludes expired or insufficient stock, rounds up to whole packs, and prices the feasible pickup plans in paise." data-hi="FastAPI SQLite से रिपोर्ट पढ़ता है। पुरानी रिपोर्ट और कम स्टॉक हटाकर वह पूरे पैक और उनकी कीमत पैसे में गिनता है।"></li>
+      <li data-en="React adds the citizen’s travel estimate. Changing the fare or budget updates the comparison in the browser." data-hi="React यात्रा खर्च जोड़ता है। किराया या बजट बदलने पर तुलना ब्राउज़र में बदलती है।"></li>
+      <li data-en="A chemist reply updates stock and the session revision in one transaction. Server-sent events tell the citizen screen to request a fresh quote." data-hi="दुकान का जवाब एक ही लेनदेन में स्टॉक और सत्र का संस्करण बदलता है। सर्वर का इवेंट मिलते ही नागरिक स्क्रीन नई कीमत माँगती है।"></li>
+    </ol>
+  </section>
+  <section class="panel stack"><h2 data-en="Integrations on this server" data-hi="इस सर्वर पर उपलब्ध सेवाएँ"></h2><div class="stack" id="providers" role="status"></div></section>
+  <section class="panel stack"><h2 data-en="API routes on this server" data-hi="इस सर्वर के API रूट"></h2><div class="stack" id="routes"></div></section>
+</main>
+<script src="/architecture.js"></script>
+</body></html>
