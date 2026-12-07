@@ -48,8 +48,8 @@ try {
   await citizen.route("**/api/capabilities", route => route.fulfill({json:{gemini_configured:true}}));
   await citizen.locator("#strip").click();
   const file = citizen.locator("#photo");
-  const label500 = await readFile(new URL("../samples/synthetic-label-500mg.png", import.meta.url));
-  const label650 = await readFile(new URL("../samples/synthetic-label-650mg.png", import.meta.url));
+  const label500 = await readFile(new URL("../../samples/synthetic-label-500mg.png", import.meta.url));
+  const label650 = await readFile(new URL("../../samples/synthetic-label-650mg.png", import.meta.url));
   let releaseFirst, signalFirst;
   const firstStarted = new Promise(resolve => { signalFirst = resolve; });
   const firstMayFinish = new Promise(resolve => { releaseFirst = resolve; });

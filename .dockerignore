@@ -12,3 +12,6 @@
 !invite_partner.py
 !web/
 !web/**
+
+!samples/
+!samples/*.png

@@ -53,7 +53,7 @@ try {
       results.push(["Gemini public-text OCR","SKIPPED","Set DAWAGHAR_TEST_CLOUD=1 to send the public crop"]);
       continue;
     }
-    await check(cloud?"Gemini public-text OCR":"Windows public-text OCR",async()=>{
+    await check(cloud?"Gemini public-text OCR":"Local public-text OCR",async()=>{
       assert.ok(crop,"Source image unavailable");
       await page.locator("#readPublic").click();
       try {
@@ -61,7 +61,13 @@ try {
         if(cloud) await page.locator("#cloud").check({timeout:5000});
         const pending=page.waitForResponse(r=>r.url().endsWith("/api/read-label?cloud="+cloud));
         await page.locator("#read").click();
-        const r=await pending;assert.equal(r.status(),200);
+        const r=await pending;assert.equal(r.status(),200, "OCR endpoint returned HTTP " + r.status());
+        if (cloud) {
+          const reading = await r.json();
+          assert.ok(reading.lines.length > 0);
+          assert.ok(reading.lines.every(line => ["high","medium","low"].includes(line.confidence)));
+          assert.equal(reading.lines.map(line => line.text).join("\n"), reading.text);
+        }
         await page.waitForFunction(()=>/paracetamol/i.test(document.querySelector("#reading")?.textContent));
         const text=await page.locator("#reading").innerText();
         assert.match(text,/500\s*mg/i);

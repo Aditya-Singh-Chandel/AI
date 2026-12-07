@@ -1,0 +1,21 @@
+services:
+  app:
+    build: .
+    env_file: ${DAWAGHAR_ENV_FILE:-.env}
+    environment:
+      PORT: "8000"
+      DAWAGHAR_DB: /data/pilot.sqlite3
+      DAWAGHAR_PUBLIC_URL: ${DAWAGHAR_PUBLIC_URL:-http://127.0.0.1:${PORT:-8766}}
+    ports:
+      - "${DAWAGHAR_HOST:-127.0.0.1}:${PORT:-8766}:8000"
+    volumes:
+      - database:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3).close()"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+volumes:
+  database:
+    name: ${DAWAGHAR_VOLUME:-dawaghar-data}

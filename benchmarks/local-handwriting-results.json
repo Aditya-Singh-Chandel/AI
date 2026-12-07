@@ -1,0 +1,89 @@
+{
+  "reference_version": 1,
+  "reference_sha256": "8352694014575fa36e6b2293436de7eb796b6e8304746c34541d8249536a8526",
+  "tested_at": "2026-12-07T20:32:30.750902+00:00",
+  "reader": "Local OCR",
+  "enhanced": false,
+  "count": 13,
+  "scored_crops": 5,
+  "all_fields_matched": 0,
+  "results": [
+    {
+      "case": "Trichy-37",
+      "reader_returned_text": false
+    },
+    {
+      "case": "Trichy-38",
+      "reader_returned_text": true
+    },
+    {
+      "case": "Trichy-42",
+      "reader_returned_text": false
+    },
+    {
+      "case": "Trichy-48",
+      "reader_returned_text": false
+    },
+    {
+      "case": "Trichy-52",
+      "reader_returned_text": false
+    },
+    {
+      "case": "Trichy-51",
+      "reader_returned_text": false,
+      "fields": {
+        "name": "reference absent",
+        "form": "reference absent",
+        "strength": "reference absent"
+      },
+      "all_reference_fields_on_one_line": false
+    },
+    {
+      "case": "Trichy-55",
+      "reader_returned_text": true,
+      "fields": {
+        "name": "reference absent",
+        "strength": "reference absent"
+      },
+      "all_reference_fields_on_one_line": false
+    },
+    {
+      "case": "Trichy-65",
+      "reader_returned_text": false,
+      "fields": {
+        "form": "reference absent"
+      },
+      "all_reference_fields_on_one_line": false
+    },
+    {
+      "case": "Trichy-66",
+      "reader_returned_text": true,
+      "fields": {
+        "name": "reference absent",
+        "form": "reference absent",
+        "strength": "reference absent"
+      },
+      "all_reference_fields_on_one_line": false
+    },
+    {
+      "case": "Trichy-70",
+      "reader_returned_text": true,
+      "fields": {
+        "strength": "reference absent"
+      },
+      "all_reference_fields_on_one_line": false
+    },
+    {
+      "case": "Latur",
+      "reader_returned_text": false
+    },
+    {
+      "case": "Kandhamal",
+      "reader_returned_text": false
+    },
+    {
+      "case": "Bhadrak",
+      "reader_returned_text": true
+    }
+  ]
+}

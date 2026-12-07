@@ -1,4 +1,6 @@
-# Repository Guidelines
+# Repository guidelines
+
+Use this Git repository as the source of truth. Start at `README.md` for setup, deployment, and links to the relevant guides. Share through Git. Private settings, live SQLite records, downloaded papers and installed dependencies stay local.
 
 ## Project structure
 
@@ -17,12 +19,14 @@ Run these commands in PowerShell from the repository root.
 
 Use four-space indentation and `snake_case` in Python. Use two spaces in frontend code, `camelCase` for functions, and `PascalCase` for React components and types. Keep user-facing text available in English and Hindi. Keep quote arithmetic in integer paise and format rupees at the display boundary.
 
-## Testing
+## Feature development and independent verification
 
-- Run `.\.pilot\Scripts\python.exe -m unittest discover -v` for the backend suite. Add `test_*` methods in `test_pilot.py` for changed API behavior. The suite uses FastAPI’s test client and a temporary database.
-- With the app running, install Chromium once using `npx.cmd playwright-core install chromium`, then run `npm.cmd run test:layout`. It checks control overlap, viewport overflow, and trip interactions in both languages.
-- For optimizer changes, run `benchmark.py` and `scale_check.py` with the pilot Python interpreter.
+- Before implementation, record the user-visible contract, including invalid input, failure, state changes and language or device behavior where relevant. Develop through the same UI and API paths a user takes.
+- During feature implementation keep the existing tests, benchmarks, expected outputs and CI logs closed. Make and exercise the feature first.
+- Once implementation is frozen, add developer regression tests for every new or changed feature. Cover a successful workflow, a boundary or failure, and any persisted side effects. Use synthetic inputs, independent expected results and repeatable public interfaces. Place new tests in the tests directory. Supply the feature patch and new tests to the verifier.
+- A verifier runs the baseline suite from its trusted revision against the candidate and then runs the new tests. Review any changed baseline expectation separately against an approved requirement. Keep failing cases, explain real defects in user terms and repeat verification after fixes. Production code must never branch on test identities, fixtures, or whether tests are running.
+- Report commands, passes, failures, skipped services, OCR field scores and anything requiring hardware or a field partner. For the maintainer workflow see tests/README.md in this repository.
 
 ## Commits and pull requests
 
-This workspace has no Git history to establish a commit convention. Use an imperative subject such as `Fix Hindi basket controls on narrow screens`. In a pull request, describe the user-visible change, link any relevant issue, and list the checks run. For layout changes, include a narrow-screen screenshot in the affected language.
+Use an imperative subject such as `Fix Hindi basket controls on narrow screens`. In a pull request, describe the user-visible change, link any relevant issue, and list the checks run. For layout changes, include a narrow-screen screenshot in the affected language.

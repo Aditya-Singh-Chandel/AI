@@ -22,8 +22,8 @@ On 6 December 2026 the visible Chromium test ran against the local FastAPI serve
 
 | Purpose | Input and destination |
 |---|---|
-| Database | SQLite creates `pilot.sqlite3` in the project. No PostgreSQL URL, username or password. Optionally set `DAWAGHAR_DB` to a writable absolute file path in the FastAPI server environment. Docker uses `/data/pilot.sqlite3` on a persistent volume and `PORT` defaults to 8000. Local Windows uses 8766. |
-| Gemini | `GEMINI_API_KEY` is working on this laptop. Set it on the server when moving hosts. `GEMINI_MODEL` is an optional override. |
+| Database | SQLite creates `pilot.sqlite3` in the project. No PostgreSQL URL, username or password. Optionally set `DAWAGHAR_DB` to a writable absolute file path in the FastAPI server environment. Compose uses `/data/pilot.sqlite3` on a persistent volume, with container port 8000 and published port 8766 by default. |
+| Gemini | Set `GEMINI_API_KEY` in the private server `.env`. `GEMINI_MODEL` is an optional override. |
 | Authorized shop | Run `.\.pilot\Scripts\python.exe invite_partner.py` on the server using the same database. Open the private edit link. Enter genuine public shop name, street address, six-digit PIN, +91 mobile, latitude, longitude and publication consent. |
 | Actual stock | In that shop's inventory form select the exact medicine and enter tablets per pack, packs on hand and the actual price per pack in rupees. The CSV header is `product_id,tablets_per_pack,packs_available,pack_price_inr`. Submit a fresh observation, then search that PIN in a separate browser. Compare the result with the source record. |
 | WhatsApp provider | From your Meta account set `WA_NUMBER_ID` (provider phone number ID), `WA_ACCESS_TOKEN`, `WA_APP_SECRET` and `WA_GRAPH_VERSION` on the server. |
@@ -31,7 +31,7 @@ On 6 December 2026 the visible Chromium test ran against the local FastAPI serve
 | WhatsApp callback | Set your own `WA_VERIFY_TOKEN` on the server and in Meta's HTTPS callback configuration for `/api/v1/webhooks/wa`. Subscribe to messages. Set a separate private `WA_REHEARSAL_KEY` on the server and use it in the authorized send prompt. |
 | Catalogue and local OCR | No credentials required. Windows needs an installed OCR language. Opening live sources and using Gemini require internet access. |
 
-On Windows, set missing values in the account's **Environment Variables → User variables**, open a fresh PowerShell terminal, and restart the app with `.\start.ps1`. For hosted deployments use the host's environment and secret settings. The launcher inherits environment variables. It does not load a standalone `.env` file. Keep credentials and partner edit links private.
+Edit the project-root `.env` and restart the server. Hosted environment values take precedence. The native launcher and partner invitation command use the same settings. Keep credentials and partner edit links private. See the deployment section in the root README.
 
 ## Repeat the visible-browser test
 

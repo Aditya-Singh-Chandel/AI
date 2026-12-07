@@ -1,9 +1,11 @@
 FROM python:3.12-slim
 WORKDIR /srv/dawaghar
+RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-hin && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && useradd --create-home app && mkdir /data && chown app:app /data
 COPY references.py citizen.py app.py partners.py messaging.py reviews.py invite_partner.py ./
 COPY data ./data
+COPY samples ./samples
 COPY web ./web
 USER app
 ENV DAWAGHAR_DB=/data/pilot.sqlite3

@@ -12,4 +12,6 @@ if ($LASTEXITCODE -ne 0) {
     & $python -m pip install --disable-pip-version-check -r requirements.txt
     if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed." }
 }
-& $python -m uvicorn app:app --host 127.0.0.1 --port 8766 --no-access-log
+if (-not (Test-Path -LiteralPath .env)) { Copy-Item -LiteralPath .env.example -Destination .env }
+& $python serve.py
+exit $LASTEXITCODE

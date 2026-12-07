@@ -2,6 +2,8 @@
 
 On 7 December 2026 we exercised the running scanner with **13 published handwriting regions from four Indian hospitals**. Three had an explicit reference strength in the source publication. The Windows reader recovered **0 of those 3**. In one cloud run, Gemini recovered **1 of 3**. This challenge set was selected for difficulty and has no representative accuracy interpretation.
 
+The 8 December release run used the expanded field annotations: five locally scorable crops and three cloud strength anchors. The local reader matched every annotated field on 0/5 and Gemini on 1/3. The historical strength-only run below uses its original denominator. [Current verification record](../tests/README.md#verification-record-8-december-2026)
+
 ## Source selection
 
 | Origin | Material used | Reference |
@@ -34,16 +36,16 @@ The benchmark compares the exact numeric value and unit, accepts equivalent deci
 
 ## Reproduce the evidence
 
-Use a Python environment with PyMuPDF, Pillow and httpx for the benchmark only. The app’s existing pilot environment and Docker image do not require PyMuPDF. Save the three linked PDFs above under the exact names `trichy.pdf`, `latur.pdf` and `odisha-cag.pdf` in a local directory. The checker compares their SHA-256 hashes before using fixed crop locations. It submits each image directly to the same OCR route the UI uses.
+Use a Python environment with PyMuPDF, Pillow and httpx for the benchmark only. The app’s existing pilot environment and Docker image do not require PyMuPDF. Save the three linked PDFs above under the exact names `trichy.pdf`, `latur.pdf` and `odisha-cag.pdf` in the ignored `.local/handwriting-papers/` directory. The checker compares their SHA-256 hashes before using fixed crop locations. It submits each image directly to the same OCR route the UI uses.
 
 ```powershell
 # From the repo root, with the app running on the normal port.
-python handwriting_check.py .pilot/hackathon-prep/india --save-crops .pilot/hackathon-prep/india-crops
-python handwriting_check.py .pilot/hackathon-prep/india --enhance
-$env:DAWAGHAR_HANDWRITING_DIR = '.pilot/hackathon-prep/india-crops'
+python handwriting_check.py .local/handwriting-papers --save-crops .local/handwriting-crops
+python handwriting_check.py .local/handwriting-papers --enhance
+$env:DAWAGHAR_HANDWRITING_DIR = '.local/handwriting-crops'
 npm.cmd run test:handwriting
 ```
 
 Set `BROWSER_EXE` to an installed Chromium executable if needed. Omitting the crops directory runs the deterministic UI and pharmacist-handoff checks alone. With an authorized Google account and the server configured, passing `--cloud-anchors` to the Python checker explicitly sends only the three public Trichy reference crops. A source publisher can replace a PDF at the same address, so inspect any changed edition before updating its crop coordinates or fingerprint.
 
-The prepared test files on this laptop are in `.pilot/hackathon-prep/india-crops/`. For a difficult example open `Trichy-55.png` in the scanner. For the return from pharmacist to citizen, use `web/sample-prescription.png` so both roles can independently check the intended line.
+The first command writes the test crops to `.local/handwriting-crops/`. For a difficult example open `Trichy-55.png` in the scanner. For the return from pharmacist to citizen, use `web/sample-prescription.png` so both roles can independently check the intended line.

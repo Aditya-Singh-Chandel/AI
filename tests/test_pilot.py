@@ -1,7 +1,6 @@
 import hashlib
 import hmac
 import os
-import tempfile
 import unittest
 from contextlib import closing
 from pathlib import Path
@@ -9,9 +8,7 @@ from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
-temporary = tempfile.TemporaryDirectory()
-os.environ["DAWAGHAR_DB"] = str(Path(temporary.name) / "pilot.sqlite3")
-import app
+from tests.support import app
 
 class PilotTests(unittest.TestCase):
     def test_partner_listing_and_shared_basket(self):
@@ -92,6 +89,9 @@ class PilotTests(unittest.TestCase):
         self.assertIn("0.005%",xalatan["composition"])
         self.assertEqual(search("Xalatan 0.005 mg")["matches"],[])
         self.assertFalse(search("G. Azort 5")["matches"])
+        self.assertFalse(search("G. Azort 5")["name_only"])
+        self.assertIn("Xalatan Eye Drop", [r["name"] for r in search("Xalatan eye drops")["matches"]])
+        self.assertTrue(all("dolo " in r["name"].lower() for r in search("Dolo 650")["matches"]))
         self.client.post("/citizen-api/register",json={"username":"rx-citizen","password":"example-password"}).raise_for_status()
         saved = self.client.post("/citizen-api/medicines",json=xalatan).json()["medicines"]
         self.assertEqual(saved[0]["reference"],xalatan["reference"])
@@ -285,11 +285,11 @@ class PilotTests(unittest.TestCase):
         for query in ("top=60&bottom=60", "top=-1", "bottom=101"):
             self.assertEqual(self.client.post("/api/read-label?"+query, content=raw).status_code, 422)
         model = SimpleNamespace(raise_for_status=lambda: None, json=lambda: {
-            "candidates": [{"content": {"parts": [{"text": "?"}]}}]})
+            "candidates": [{"content": {"parts": [{"text": '[{"text":"?","confidence":"high"}]'}]}}]})
         post = AsyncMock(return_value=model)
         with patch.dict(os.environ, GEMINI_API_KEY="fixture"), patch("app.httpx.AsyncClient.post", post):
             result = self.client.post("/api/read-label?cloud=true&top=0&bottom=50&enhance=true", content=raw)
-        self.assertEqual(result.json(), {"text": "?"})
+        self.assertEqual(result.json(), {"text": "?", "lines":[{"text":"?","confidence":"low"}]})
         parts = post.await_args.kwargs["json"]["contents"][0]["parts"]
         jpeg = base64.b64decode(parts[1]["inline_data"]["data"])
         with Image.open(io.BytesIO(jpeg)) as prepared:
@@ -336,7 +336,7 @@ class PilotTests(unittest.TestCase):
         import reviews
         base = self.base + "/line-review"
         path = base + "/" + str(uuid4())
-        image = (Path(__file__).parent / "samples" / "synthetic-label-500mg.png").read_bytes()
+        image = (Path(__file__).resolve().parents[1] / "samples" / "synthetic-label-500mg.png").read_bytes()
         self.assertIsNone(self.client.get(base).json())
         pending = self.client.post(path, content=image).json()
         self.assertEqual(pending["status"], "pending")

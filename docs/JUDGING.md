@@ -6,11 +6,11 @@ The participant guide sets the build window at **11:00 AM IST on 8 December to 1
 
 | File | Use |
 |---|---|
-| [Working prototype presentation](docs/hackathon/DawaGhar-working-demo.pptx) | Rehearse the implemented citizen and demo-pharmacist flow, the India-only handwriting findings and the quote arithmetic. |
-| [Narrated practice video](docs/hackathon/DawaGhar-pre-event-rehearsal.mp4) and [English captions](docs/hackathon/DawaGhar-pre-event-rehearsal.srt) | Play locally with both files in the same folder. The recording shows the 7 December build. |
-| [Editable event deck](docs/hackathon/DawaGhar-event-deck.pptx) | A proposed new partner feature, with room for the venue build, measurements and screenshots. Replace prompts with observed results. |
-| [Indian handwriting evidence](docs/HANDWRITING_INDIA.md) | Source pages, image-selection rules, scored fields, limits and reproduction commands. |
-| [Owner’s guide](docs/OWNER_GUIDE.md) | Existing backend, frontend, partner directory, OCR, health-programme references and worked basket arithmetic. |
+| [Working prototype presentation](hackathon/DawaGhar-working-demo.pptx) | Rehearse the implemented citizen and demo-pharmacist flow, the India-only handwriting findings and the quote arithmetic. |
+| [Narrated practice video](hackathon/DawaGhar-pre-event-rehearsal.mp4) and [English captions](hackathon/DawaGhar-pre-event-rehearsal.srt) | Play locally with both files in the same folder. The recording shows the 7 December build. |
+| [Editable event deck](hackathon/DawaGhar-event-deck.pptx) | A proposed new partner feature, with room for the venue build, measurements and screenshots. Replace prompts with observed results. |
+| [Indian handwriting evidence](HANDWRITING_INDIA.md) | Source pages, image-selection rules, scored fields, limits and reproduction commands. |
+| [Owner’s guide](OWNER_GUIDE.md) | Existing backend, frontend, partner directory, OCR, health-programme references and worked basket arithmetic. |
 
 ## What already exists on 7 December
 

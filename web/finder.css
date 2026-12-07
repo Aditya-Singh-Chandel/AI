@@ -2,7 +2,7 @@
 .finderBar,.finderMain,.finderFoot { width: min(100% - 40px, 980px); margin-inline:auto; }
 .finderBar { min-height:80px; border-bottom:1px solid #cdd9d0; }
 .finderBar nav button { border:1px solid #afbeb1; }
-.finderBar .signInBtn,.citizenFinder .solid { background:#174d3c; border-color:#174d3c; color:white; }
+.citizenFinder .solid { background:#174d3c; border-color:#174d3c; color:white; }
 .finderMain { min-height:65vh; padding:34px 0 24px; }
 .searchCard { padding:clamp(25px,5.7vw,68px); border-radius:18px; color:#fbfff8; background:linear-gradient(110deg,#164635,#215a48); }
 .searchCard h1 { color:inherit; max-width:16em; font:normal clamp(2rem,4.9vw,3.9rem)/1.13 Georgia,"Nirmala UI",serif; letter-spacing:-.035em; }
@@ -10,6 +10,11 @@
 .medicineInput { display:flex; align-items:center; gap:15px; padding:0 18px; border-radius:10px; background:#fff; max-width:680px; }
 .medicineInput:focus-within { outline:3px solid #c7e3a7; outline-offset:3px; }
 .medicineInput input { flex:1; min-width:0; height:60px; border:0; outline:0; font-size:1.1rem; padding-inline:3px; }
+.medicineInput .solid {flex:none}
+.confidenceHelp {border-inline-start:4px solid #a76b23;background:#fff8e9;padding:1rem;border-radius:6px}
+.confidenceHelp h3 {margin-top:0}
+.confidenceHelp form {display:grid;justify-items:start;gap:.6rem;margin:1rem 0}
+.confidenceHelp label {display:grid;gap:.35rem;width:100%}
 .searchIcon { flex:none; width:17px; height:17px; border:2px solid #4f705f; border-radius:50%; position:relative; }
 .searchIcon:after { content:""; position:absolute; width:8px; height:2px; background:#4f705f; top:13px; left:11px; transform:rotate(46deg); }
 .searchCard .photoButton { margin-top:14px; color:white; background:transparent; border:1px solid #85a998; }
@@ -48,6 +53,8 @@
 
 .rxQueue>div {display:flex;flex-wrap:wrap;gap:.5rem}
 .rxQueue [aria-pressed=true] {background:#174a39;color:white;border-color:#174a39}
+.rxQueue [aria-pressed] {display:grid;justify-items:start;text-align:start;overflow-wrap:anywhere}
+.rxQueue [aria-pressed] small {color:inherit;font-weight:400;font-size:.8rem;margin-top:.2rem}
 .rxPreview {position:relative;width:fit-content;max-width:100%;overflow:hidden;margin:.75rem auto}
 .rxPreview img {display:block;max-width:100%;max-height:35vh;object-fit:contain}
 .rxPreview div {position:absolute;left:0;right:0;border:2px solid #127955;box-shadow:0 0 0 100vh #17251e6b;pointer-events:none}

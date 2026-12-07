@@ -1,0 +1,49 @@
+{
+  "reference_version": 1,
+  "reference_sha256": "8352694014575fa36e6b2293436de7eb796b6e8304746c34541d8249536a8526",
+  "tested_at": "2026-12-07T20:36:21.976229+00:00",
+  "reader": "Gemini",
+  "enhanced": false,
+  "count": 3,
+  "scored_crops": 3,
+  "all_fields_matched": 1,
+  "results": [
+    {
+      "case": "Trichy-51",
+      "reader_returned_text": true,
+      "model_reading_confidence_by_line": [
+        "low",
+        "low"
+      ],
+      "fields": {
+        "name": "reference present",
+        "form": "reference present",
+        "strength": "reference absent"
+      },
+      "all_reference_fields_on_one_line": false
+    },
+    {
+      "case": "Trichy-55",
+      "reader_returned_text": true,
+      "model_reading_confidence_by_line": [
+        "high"
+      ],
+      "fields": {
+        "name": "reference present",
+        "strength": "reference present"
+      },
+      "all_reference_fields_on_one_line": true
+    },
+    {
+      "case": "Trichy-70",
+      "reader_returned_text": true,
+      "model_reading_confidence_by_line": [
+        "low"
+      ],
+      "fields": {
+        "strength": "reference absent"
+      },
+      "all_reference_fields_on_one_line": false
+    }
+  ]
+}

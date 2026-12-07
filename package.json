@@ -3,10 +3,10 @@
   "private": true,
   "scripts": {
     "build": "tsc --noEmit && esbuild frontend/trip.tsx frontend/finder.tsx --bundle --minify --legal-comments=eof --target=es2020 --define:process.env.NODE_ENV=\\\"production\\\" --outdir=web",
-    "test:layout": "node frontend/check-layout.mjs",
-    "test:presentation": "node frontend/check-presentation.mjs",
-    "test:live": "node frontend/check-live.mjs",
-    "test:handwriting": "node frontend/check-handwriting.mjs"
+    "test:layout": "node tests/browser/check-layout.mjs",
+    "test:presentation": "node tests/browser/check-presentation.mjs",
+    "test:live": "node tests/browser/check-live.mjs",
+    "test:handwriting": "node tests/browser/check-handwriting.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",

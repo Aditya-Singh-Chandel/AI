@@ -2,7 +2,7 @@
 
 **AI Kaushal Hackathon · Affordable Medicine Discovery · 6 December 2026**
 
-**7 December update.** This handbook describes the pre-existing pilot. For the event’s new-work rule, current presentation files, additional handwriting review and verified limits, use the [event guide](../JUDGING.md) and [Indian handwriting evaluation](HANDWRITING_INDIA.md).
+**7 December update.** This handbook describes the pre-existing pilot. For the event’s new-work rule, current presentation files, additional handwriting review and verified limits, use the [event guide](JUDGING.md) and [Indian handwriting evaluation](HANDWRITING_INDIA.md).
 
 DawaGhar helps a citizen decide where to take a prescription. It reads medicine names, asks the citizen to confirm what was read, compares the cost of the required packs, and shows how the answer changes when a pharmacy confirms stock. The 24-hour demonstration works on one Windows laptop. One person can operate the citizen screen and the simulated pharmacy.
 
@@ -32,31 +32,7 @@ In a fresh sample session, use ₹16 for a pharmacy return trip, ₹12 per addit
 
 ## 1. Run it yourself
 
-**On your existing laptop.** Open Edge or Chrome and visit **http://127.0.0.1:8766/judge.html**. If the walkthrough loads and shows two totals, the server is already running. If it cannot connect, open PowerShell, enter the following two commands and leave the terminal open.
-
-```powershell
-cd "$env:USERPROFILE\Desktop\Projects\AIKaushal"
-.\.pilot\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port 8766 --no-access-log
-```
-
-Look for **Application startup complete**. The address 127.0.0.1 means “this computer.” Typing it on a phone opens the phone’s own local address. Use the laptop and projector for the self-contained demo.
-
-**On a fresh Windows laptop.** Copy and extract `07_DawaGhar_Working_Pilot.zip`. Open PowerShell inside the extracted **DawaGhar** directory containing `app.py` and `requirements.txt`. Install Python 3.12 first if necessary. With internet available for the initial dependency install, run:
-
-```powershell
-.\start.ps1
-```
-
-If Python is installed but the launcher cannot find it, run `py -0p` to list interpreters. On the original development laptop, the registered 3.12 interpreter can create the environment with:
-
-```powershell
-py -V:Astral/CPython3.12.12 -m venv .pilot
-.\.pilot\Scripts\python.exe -m pip install -r requirements.txt
-```
-
-On another machine use the 3.12 interpreter path printed by `py -0p` with `-m venv .pilot`. If PowerShell restricts local launcher scripts, run the environment creation, pip install and uvicorn commands directly. Once dependencies are installed, the direct uvicorn command works without downloading packages. Local image reading also requires a working Windows OCR language installation.
-
-**Stop** a server you started with Ctrl+C in its terminal. **Restart** with the same uvicorn command. **Reset only the demonstration** with **Start fresh** on the judge page. That creates another isolated room. New private browser sessions are useful for rehearsing the citizen flow. Keep `pilot.sqlite3` to preserve partner and rehearsal records.
+From the repository root run `.\start.ps1`, then open `/judge.html` at the local server address. Stop the server with Ctrl+C. **Start fresh** on the judge page creates another isolated room. The root [README](../README.md) covers configuration, installation and deployment.
 
 ## 2. Understand the product
 
@@ -146,7 +122,7 @@ The synthetic prescription requests **15 paracetamol tablets and 10 cetirizine t
 Run the following from the project folder in a second PowerShell terminal. The test and benchmark scripts use temporary databases. Keep the presentation server running.
 
 ```powershell
-.\.pilot\Scripts\python.exe -m unittest -v test_pilot
+.\.pilot\Scripts\python.exe -m unittest discover -v
 .\.pilot\Scripts\python.exe benchmark.py
 .\.pilot\Scripts\python.exe scale_check.py
 (Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8766/judge.html).StatusCode
@@ -188,19 +164,7 @@ Run the following from the project folder in a second PowerShell terminal. The t
 
 ## 9. Reconcile the submission
 
-The original submission comprises **01 Technical Brief**, **02 UI and Specs**, **03 System Architecture**, **04 Operational Workflow** and **05 Agentic Flow** in the Desktop Hackathon folder. Use them to explain the original design; use the running code for implementation claims. **11 DawaGhar Submission Map** identifies page-level commitments.
-
-| Submitted theme | Demonstrable today | Remaining gap |
-|---|---|---|
-| Hindi, photo and speech input | Bilingual UI, Windows OCR, optional Gemini, editable review, device-supported speech | Bhashini and validated handwriting confidence thresholds |
-| Affordable whole prescription | Exact pilot presentations, pack math, freshness, fewest stops, cheapest total, travel/budget and limited brand/source lookup | Broad reviewed brand mapping, current official MRP ingestion and live facility inventory |
-| Schemes and public facilities | PMBJP and PM-JAY references, limited dated UP evidence, facility-level lookup and district directory links | Four-scheme retrieval and complete verified UP medicine-by-facility eligibility matrix |
-| Nearby pharmacy integration | Local simulated replies, independently operating chemist desk, signed Meta adapter and partner portal | Public partner network, multi-shop WhatsApp fan-out, verified handset exchange, accepted reservations and integrated PHC map |
-| Clinical safeguards | Editable OCR and strict narrow strip comparison with an uncertain state | Physical-device evaluation, more presentations and strip-specific Hindi audio |
-| District reporting | Latest replies per shop/product, facility type, window, participation and CSV in an isolated Lucknow rehearsal | Authenticated official access, broader tehsil coverage and actual field observations |
-| Proposed stack | PWA, FastAPI, optional Gemini, SQLite, deterministic control flow, SSE and local fixtures | Next.js, PostgreSQL/PostGIS/pgvector, Redis, S3, LangGraph and Bhashini were proposed. Describe these as design directions where relevant. |
-
-**Finding the files.** Desktop Hackathon contains **06 Execution Plan**, **07 Working Pilot ZIP**, **08 Field Checklist**, **09 Judging Guide**, **10 Offline Demo WebM** and **11 Submission Map**. File 08 is for a later pilot. File 10 is a backup walkthrough and predates some features. This handbook is file **12**. Within the source ZIP, see README.md, JUDGING.md, SUBMISSION_MAP.md, PILOT_CHECKLIST.md and docs/OWNER_GUIDE.md.
+See the [submission map](SUBMISSION_MAP.md) for the proposed stack, the features implemented in this repository and the remaining gaps. The [event guide](JUDGING.md) links the final presentations and recording. Use the [field checklist](PILOT_CHECKLIST.md) for partner trials.
 
 ## 10. Finish the project
 
@@ -208,10 +172,10 @@ The original submission comprises **01 Technical Brief**, **02 UI and Specs**, *
 
 | Remaining time | Owner and task | Observable exit condition |
 |---|---|---|
-| 3h to 2h | Builder: freeze scope. Extract the latest source ZIP into a separate folder, prepare Python 3.12, start the service, and run chapter 7. Use another port if the main server must stay up. | A second checkout starts and all correctness counts match. Secrets and the runtime database are absent from the distributable ZIP. |
+| 3h to 2h | Builder: freeze scope. Record the current Git revision, prepare Python 3.12, start the service, and run the verification suite. Use another port if the main server must stay up. | The recorded revision starts, verification passes, and Git excludes the private settings and runtime database. |
 | 2h to 90m | Presenter: test the actual laptop, browser and projector. Perform chapter 4 in English and Hindi. Open the scanner and district report. | The script fits three minutes, UI is readable, and the backup recording plays. |
 | 90m to 35m | Team: prepare the **3–5 minute recording** required by the event. Include solution overview, actual technical architecture and working prototype. Prepare slides/docs in the organizer’s final format when released. | Watch the entire final video, check duration and audio, verify prices and labels, and open the presentation from the submission copy. |
-| Last 35m | Submitter: verify the organizer’s instructions, link permissions, required filenames, deadline and upload status. Keep the source archive and offline copy available. | Another browser can open every intended submission artifact. Save the organizer’s receipt or confirmation. |
+| Last 35m | Submitter: verify the organizer’s instructions, link permissions, required filenames, deadline and upload status. Record the source revision alongside the presentation. | Another browser can open every intended submission artifact. Save the organizer’s receipt or confirmation. |
 
 **Remaining engineering priorities after the event.** First validate actual shop update cadence and medicine mapping with licensed partners. Then connect live messages to real partner identities, implement credential recovery/revocation and cross-user rate limits, and test a persistent HTTPS deployment including backup restore. Expand facility evidence, geographic routing and official access only after data sources and owners are established. Benchmark concurrent traffic on deployment hardware. The 24-hour presentation can proceed independently of this work.
 
@@ -233,9 +197,9 @@ product_id,tablets_per_pack,packs_available,pack_price_inr
 1,10,1,20.00
 ```
 
-**Cloud OCR.** Put GEMINI_API_KEY in the server environment before starting the process. GEMINI_MODEL optionally overrides the model. The user must explicitly select cloud reading before sending an image. Rehearse with synthetic input. The default Windows path remains local to the server machine.
+**Cloud OCR.** Set `GEMINI_API_KEY` in the private project-root `.env` and restart the server. GEMINI_MODEL optionally overrides the model. The user must explicitly select cloud reading before sending an image. Rehearse with synthetic input. The default Windows path remains local to the server machine.
 
-**WhatsApp.** The currently implemented adapter targets a single configured rehearsal handset. README.md lists all environment variables, the three template parameters, quick-reply order and callback path. Configure WA_TEST_RECIPIENT, WA_NUMBER_ID, WA_ACCESS_TOKEN, WA_APP_SECRET, WA_VERIFY_TOKEN, WA_TEMPLATE, WA_GRAPH_VERSION and WA_REHEARSAL_KEY in the host secret store. Confirm current template approval and provider setup in the account. Keep values out of the ZIP, slides, recordings and chat. A new room detects the configuration at startup. The local desk remains the default demonstration.
+**WhatsApp.** The currently implemented adapter targets a single configured rehearsal handset. The settings template lists the environment variables. The root README describes the template parameters, quick replies and callback path. Configure WA_TEST_RECIPIENT, WA_NUMBER_ID, WA_ACCESS_TOKEN, WA_APP_SECRET, WA_VERIFY_TOKEN, WA_TEMPLATE, WA_GRAPH_VERSION and WA_REHEARSAL_KEY in the private `.env` or host secret store. Confirm current template approval and provider setup in the account. Keep values out of Git, slides, recordings and chat. A new room detects the configuration at startup. The local desk remains the default demonstration.
 
 **Hosting.** The Dockerfile packages the web client and FastAPI service with Python 3.12. Inside the container the default port is 8000 and the database path is /data/pilot.sqlite3. Persistent writable storage and HTTPS at the host are deployment requirements for a durable public pilot. Local Windows OCR requires Windows; on Linux use typed input or an explicitly selected available cloud adapter. No public deployment or cloud cost was verified for this handbook.
 

@@ -42,9 +42,16 @@ def reference_by_id(ref):
     return record(row) if row else None
 
 
-def find_rows(parts, limit, title_only=False):
+FORMS = {"tablets": "tablet", "capsules": "capsule", "drops": "drop", "injections": "injection"}
+
+
+def find_rows(parts, limit, title_only=False, autocomplete=False):
     # Preserve numeric tokens exactly, including decimal strengths. Never prefix-match them.
-    expression = " AND ".join('"'+term+'"' + ("*" if term.isalpha() and len(term)>2 else "") for term in parts)
+    terms = []
+    for index, term in enumerate(parts):
+        prefix = term in FORMS.values() or (autocomplete and index == len(parts)-1 and term.isalpha() and len(term) >= 3)
+        terms.append(f'"{term}"' + ("*" if prefix else ""))
+    expression = " AND ".join(terms)
     if title_only:
         expression = "title:("+expression+")"
     hits = INDEX.execute("""SELECT d.* FROM names JOIN drug d ON d.id=names.rowid
@@ -55,8 +62,9 @@ def find_rows(parts, limit, title_only=False):
 @lru_cache(maxsize=512)
 def search_names(query, limit):
     query = re.sub(r"^\s*(?:g|tab|cap|inj)\.\s*", "", query, flags=re.I)
-    parts=tokens(query)[:16]
-    if not parts or not any(p.isalpha() and len(p)>=2 for p in parts):
+    parts = [FORMS.get(p, p) for p in tokens(query)]
+    if (len(parts) > 32 or any(c.isalpha() and not c.isascii() for c in query)
+            or not any(p.isalpha() and len(p)>=2 and p not in {"mg","mcg","ml","iu"} for p in parts)):
         return {"matches": [], "similar": [], "name_only": []}
     strength_pattern = r"(?<![\d.])(\d+(?:\.\d+)?)\s*(mcg|mg|ml|g|%)(?![a-z])(?:\s*/\s*(ml|l|g))?"
     strengths = re.findall(strength_pattern,query.casefold())
@@ -68,6 +76,8 @@ def search_names(query, limit):
     matches=[row for row in matches if supports(row)]
     if not matches:
         matches=[row for row in find_rows(parts,limit*3) if supports(row)][:limit]
+    if not matches and not any(c.isdigit() for c in query):
+        matches = find_rows(parts, limit, title_only=True, autocomplete=True)
     if matches:
         return {"matches":matches,"similar":[], "name_only":[]}
     if any(any(c.isdigit() for c in p) for p in parts):

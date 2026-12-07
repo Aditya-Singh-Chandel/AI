@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "description": "Expected fields on one target medicine line per annotated crop. Empty fields mean there is no independently established transcription for scoring.",
+  "sources": {
+    "trichy.pdf": "https://www.kauverianjournal.com/index.php/research/article/download/147/145",
+    "latur.pdf": "https://njppp.com/fulltext/28-1378291319.pdf",
+    "odisha-cag.pdf": "https://cag.gov.in/uploads/download_audit_report/2024/PHIMS_consolidated-pdf_Print-067567e0a28f367.98104073.pdf"
+  },
+  "cases": {
+    "Trichy-37": {"source": "trichy.pdf", "page": 2, "fields": {}},
+    "Trichy-38": {"source": "trichy.pdf", "page": 2, "fields": {}},
+    "Trichy-42": {"source": "trichy.pdf", "page": 3, "fields": {}},
+    "Trichy-48": {"source": "trichy.pdf", "page": 4, "fields": {}},
+    "Trichy-52": {"source": "trichy.pdf", "page": 4, "fields": {}},
+    "Trichy-51": {
+      "source": "trichy.pdf", "page": 4,
+      "basis": "The audit identifies the Tramadol line and strength on page 5. The line begins with the handwritten injection abbreviation.",
+      "fields": {"name": ["Tramadol"], "form": ["inj", "injection"], "strength": "50 mg"},
+      "conflicting_strengths": ["5 mg"]
+    },
+    "Trichy-55": {
+      "source": "trichy.pdf", "page": 5,
+      "basis": "Octreotide is written on line 7. The audit supplies the microgram strength underneath the figure.",
+      "fields": {"name": ["Octreotide"], "strength": "100 mcg"},
+      "conflicting_strengths": ["150 mg", "100 mg"]
+    },
+    "Trichy-65": {
+      "source": "trichy.pdf", "page": 7,
+      "basis": "The author identifies the injection abbreviation in example 1. The medicine name and quantity are unscored.",
+      "fields": {"form": ["inj", "injection"]}
+    },
+    "Trichy-66": {
+      "source": "trichy.pdf", "page": 7,
+      "basis": "Independent visual transcription of the single line: Inj MgSO4 2g in 100ml. Volume is diluent volume and is excluded from the strength field.",
+      "fields": {"name": ["MgSO4", "MgSO₄", "magnesium sulfate", "magnesium sulphate"], "form": ["inj", "injection"], "strength": "2 g"}
+    },
+    "Trichy-70": {
+      "source": "trichy.pdf", "page": 8,
+      "basis": "The author identifies the decimal strength below example 3. The handwriting alone does not establish a medicine name for this key.",
+      "fields": {"strength": "0.25 mg"}, "conflicting_strengths": ["25 mg"]
+    },
+    "Latur": {"source": "latur.pdf", "page": 1, "fields": {}},
+    "Kandhamal": {"source": "odisha-cag.pdf", "page": 62, "fields": {}},
+    "Bhadrak": {"source": "odisha-cag.pdf", "page": 62, "fields": {}}
+  }
+}

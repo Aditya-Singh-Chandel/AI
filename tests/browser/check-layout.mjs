@@ -40,8 +40,58 @@ try {
       await check("new visitor homepage");
       if(lang==="hi" && width===390 && process.env.DAWAGHAR_HOME_SCREENSHOT)
         await page.screenshot({path:process.env.DAWAGHAR_HOME_SCREENSHOT});
+      if(width===390){
+        const draft="Xalatan 0.005%";
+        await page.route("**/api/read-label?**",route=>route.fulfill({json:{text:draft,lines:[{text:draft,confidence:"low"}]}}));
+        await page.locator(".photoButton").click();
+        await page.locator("dialog input[type=file]").setInputFiles("samples/synthetic-label-500mg.png");
+        await page.locator("dialog button").filter({hasText:/^Read label$|^लेबल पढ़ें$/}).click();
+        await page.locator("dialog .solid").click();
+        await page.locator(".confidenceHelp").waitFor();
+        assert.equal(await page.locator(".medicineRow").count(),0);
+        if(lang==="hi"&&process.env.DAWAGHAR_RX_SCREENSHOT)
+          await page.locator(".confidenceHelp").screenshot({path:"docs/hackathon/confidence-hi-390.png"});
+        await page.locator('[name="corrected"]').fill(draft);
+        await page.locator(".confidenceHelp form > .solid").first().click();
+        await page.locator(".medicineRow").filter({hasText:"Xalatan Eye Drop"}).waitFor();
+        await page.locator(".rxQueue > .textBtn").click();
+        await page.unroute("**/api/read-label?**");
+      }
+      await page.locator(".photoButton").click();
+      await page.locator("dialog textarea").fill("G. Azopt 5 mg G. Combigan 2 mg G. Xalatan 0.005%");
+      await page.locator("dialog .solid").click();
+      const lines = page.locator(".rxQueue [aria-pressed]");
+      assert.equal(await lines.count(),3);
+      await lines.nth(0).getByText(lang==="hi"?"शक्ति जाँचें":"Verify strength").waitFor();
+      await lines.nth(1).click();
+      await page.locator(".medicineRow").filter({hasText:"Combigan Ophthalmic Solution"}).waitFor();
+      await lines.nth(2).click();
+      await page.locator(".medicineRow").filter({hasText:"Xalatan Eye Drop"}).waitFor();
+      await check("reviewed prescription");
+      if(lang==="hi" && width===390 && process.env.DAWAGHAR_RX_SCREENSHOT)
+        await page.screenshot({path:process.env.DAWAGHAR_RX_SCREENSHOT});
+      await page.locator(".rxQueue > .textBtn").click();
+      await page.locator("#medicineQuery").fill("Xalatan ?");
+      await page.locator(".medicineInput button").click();
+      await page.locator(".confidenceHelp").waitFor();
+      assert.equal(await page.locator(".medicineRow").count(),0);
+      await page.locator(".confidenceHelp summary").click();
+      await page.locator(".confidenceHelp .availability input").waitFor();
+      await page.locator('[name="corrected"]').fill("Xalatan Eye Drop");
+      await page.locator(".confidenceHelp form > .solid").first().click();
+      await page.locator(".medicineRow").filter({hasText:"Xalatan Eye Drop"}).waitFor();
+      assert.equal(await page.locator(".confidenceHelp").count(),0);
       await page.locator("#medicineQuery").fill("atorvastatin 10mg");
       await page.locator(".medicineRow").filter({hasText:"#266"}).click();
+      assert.equal(await page.getByRole("button",{name:/sign in|साइन इन/i}).count(),0);
+      await page.getByRole("button",{name:lang==="hi"?"मेरी सूची में सहेजें":"Save to my medicines",exact:true}).click();
+      await page.reload();
+      await page.locator(".finderLinks button").click();
+      await page.locator("dialog .savedRow .textBtn").click();
+      await page.locator(".finderLinks button").click();
+      await page.locator("dialog .savedRow button[aria-label]").click();
+      assert.equal(await page.locator("dialog .savedRow").count(),0);
+      await page.locator("dialog .dialogHeading button").click();
       await page.locator(".availability input").fill("226010");
       await page.locator(".availability button").click();
       await page.locator(".availability [aria-live] > *").first().waitFor();
