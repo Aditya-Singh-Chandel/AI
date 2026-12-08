@@ -1,0 +1,163 @@
+﻿1
+00:00:00,740 --> 00:00:09,244
+One prescription. A thirty-six-rupee strip, or two packs for thirteen rupees twelve. How does Meera know what she's comparing?
+
+2
+00:00:09,262 --> 00:00:15,388
+Let's open her prescription. She's got sixty rupees to cover both medicines.
+
+3
+00:00:15,406 --> 00:00:23,508
+The photo gives us two lines. Fifteen paracetamol five-hundred tablets, and ten cetirizine ten-milligram tablets.
+
+4
+00:00:23,526 --> 00:00:29,278
+Meera checks both lines against the paper. If a word looks wrong, she can fix it right here.
+
+5
+00:00:29,296 --> 00:00:37,468
+Take Calpol five hundred. That's the brand. Inside is paracetamol, five hundred milligrams, in a standard tablet.
+
+6
+00:00:37,486 --> 00:00:48,010
+Jan Aushadhi code twenty-three matches the ingredients, strength, unit, form and release. The cheaper six-fifty tablet fails that check.
+
+7
+00:00:48,028 --> 00:00:57,052
+For fifteen tablets, the confirmed local quotes are thirty-six, sixty-four and seventy-two rupees. DawaGhar puts thirty-six first.
+
+8
+00:00:57,070 --> 00:01:01,120
+Typing that name can be a pain. Let's say it out loud.
+
+9
+00:01:01,170 --> 00:01:04,424
+Paracetamol, five hundred milligrams.
+
+10
+00:01:04,474 --> 00:01:09,046
+Hear that? The app caught the strength but missed part of the name.
+
+11
+00:01:09,064 --> 00:01:13,312
+Meera corrects the name, then taps to hear the checked line in Hindi.
+
+12
+00:01:13,330 --> 00:01:20,266
+Here we can read “Solvin.” The word after it matters. It can change which ingredients are in the pack.
+
+13
+00:01:20,284 --> 00:01:25,760
+That line stays out of the basket. A pharmacist can see the original crop and ask the prescriber.
+
+14
+00:01:25,778 --> 00:01:33,050
+Why would the shop need Meera's email? Our own trained privacy model masks her name and email before she shares the text.
+
+15
+00:01:33,068 --> 00:01:38,906
+Five hundred milligrams and fifteen tablets are still there. Meera sees exactly what she'll share.
+
+16
+00:01:39,244 --> 00:01:47,140
+Kidney problems, an allergy, pregnancy, or another medicine she's taking? Meera chooses what she wants to ask a pharmacist.
+
+17
+00:01:47,158 --> 00:01:53,868
+For a scheme question, the app also checks the care setting and existing cover, then opens the official source.
+
+18
+00:01:53,886 --> 00:02:02,782
+Now the second medicine. Yesterday's stock report is a poor reason to send someone across town. Let's ask Gomti Care for this exact pack.
+
+19
+00:02:02,800 --> 00:02:08,576
+The shop confirms twenty rupees. Its signed reply updates the basket while Meera's looking at it.
+
+20
+00:02:08,594 --> 00:02:16,026
+Buying the medicines at two shops costs forty-eight. The extra fare is twelve. That's sixty rupees out of pocket.
+
+21
+00:02:16,044 --> 00:02:24,802
+One shop can fill both for fifty-six. Four rupees left. Meera requests a hold, and the shop accepts it before she sets out.
+
+22
+00:02:24,820 --> 00:02:34,536
+And that thirteen rupees twelve? A Jan Aushadhi pack of ten lists at six rupees fifty-six. For fifteen tablets, Meera needs two packs.
+
+23
+00:02:34,554 --> 00:02:41,040
+That's a catalogue price. Stock still needs confirmation. She can print the bilingual sheet and look up brands offline.
+
+24
+00:02:41,058 --> 00:02:47,612
+With syrup, she pays for whole bottles too. Two sixty-millilitre bottles cover a hundred and leave twenty over.
+
+25
+00:02:47,630 --> 00:02:55,296
+Two bottles cost twenty-six rupees eighty-two. The larger one is twenty-four. Change the concentration, and the comparison stops.
+
+26
+00:02:55,314 --> 00:03:03,056
+At the counter, the strip says six-fifty. The prescription says five hundred. Meera can flag that with the pharmacist on the spot.
+
+27
+00:03:03,074 --> 00:03:11,326
+On this separate sample bill, twenty-two rupees were charged. The dated order and the bill's tax give a difference of two rupees forty-seven.
+
+28
+00:03:11,664 --> 00:03:18,052
+A quality notice is specific. Here, the manufacturer and the batch number both match the published notice.
+
+29
+00:03:18,070 --> 00:03:22,868
+Meera can save this batch. When the bulletin is loaded, the matching notice shows up.
+
+30
+00:03:22,886 --> 00:03:30,200
+There's a cold tablet in the cupboard too. It also contains paracetamol. The cabinet shows the ingredient on both labels.
+
+31
+00:03:30,218 --> 00:03:35,378
+For a documented interaction, Meera gets the source and a question to take to her pharmacist.
+
+32
+00:03:35,396 --> 00:03:39,850
+Three days of one medicine are left. Delivery on the thirteenth misses that deadline.
+
+33
+00:03:39,868 --> 00:03:43,114
+Pickup on the eleventh covers both refills in one visit.
+
+34
+00:03:43,132 --> 00:03:50,766
+Over at the pharmacy, the invoice says twenty-four packs came in. Four are on the shelf today. To keep twelve, order eight.
+
+35
+00:03:50,784 --> 00:03:57,270
+The pharmacist saves the order draft. The district view separates a reported stockout from a shop that hasn't replied.
+
+36
+00:03:57,288 --> 00:04:06,092
+Under the hood, AI reads the input and a person confirms it. Code matches the composition, rounds to whole packs and ranks the price.
+
+37
+00:04:06,110 --> 00:04:11,156
+A signed shop reply goes into the database. Redis tells the screen to fetch the fresh quote.
+
+38
+00:04:11,174 --> 00:04:19,664
+We'd start in one neighbourhood. Enrol pharmacies, check pack sizes and prices with a pharmacist, then verify what families actually collect and pay.
+
+39
+00:04:19,682 --> 00:04:29,490
+Searches can use the cache. For shop replies, a durable retry queue may be enough. Kafka earns its place when several services need to replay the same updates independently.
+
+40
+00:04:29,508 --> 00:04:35,418
+Meera can now tell you what's in the prescription, how many tablets she needs and which shop confirmed the price.
+
+41
+00:04:35,436 --> 00:04:39,196
+Both medicines, fifty-six rupees. That's DawaGhar.

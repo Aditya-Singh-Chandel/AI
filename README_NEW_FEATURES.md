@@ -1,6 +1,6 @@
 # DawaGhar counter and refill workflows
 
-All seven workflows below can be exercised in the [submission case](docs/hackathon/submission/DawaGhar-demo.html). The [film and evidence guide](docs/hackathon/submission/Production.md) gives the chapter times, public sources and supported sample inputs. These examples use an isolated household and pharmacy network.
+Each workflow below appears in the [Hinglish film](docs/hackathon/submit/DawaGhar-Hinglish.mp4), [English film](docs/hackathon/submit/DawaGhar-English.mp4) and [interactive case](docs/hackathon/submission/DawaGhar-demo.html). The [evidence guide](docs/hackathon/submission/Production.md) lists both sets of chapter times and distinguishes public records from the example shop and household.
 
 1. **Resolve unclear handwriting before adding a medicine.** Show the original prescription crop beside plausible catalogue entries. Highlight the exact difference, such as an unreadable suffix that changes which active ingredients the product contains. Keep the line out of the basket until a pharmacist or prescriber confirms what was written.
 

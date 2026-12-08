@@ -1,6 +1,6 @@
 # DawaGhar at AI Kaushal 2026
 
-**Submission for judging.** Team RAG’s [bilingual film](hackathon/submission/DawaGhar-submission.mp4) runs 4:54. The [editable deck](hackathon/submission/DawaGhar-submission.pptx) follows all seven slides in the organizer’s guide. Open the [replay and evidence guide](hackathon/submission/Production.md) for the working case, the rubric map, the independent pool measurement and the source records.
+**Submission for judging.** Choose the [Hinglish film](hackathon/submit/DawaGhar-Hinglish.mp4) or [English film](hackathon/submit/DawaGhar-English.mp4). The [editable presentation](hackathon/submit/DawaGhar.pptx) follows the organizer’s seven slides. The [case and evidence guide](hackathon/submission/Production.md) includes the price calculation, chapter times in both languages, sources and field-pilot measures.
 
 The participant guide sets the build window at **11:00 AM IST on 8 December to 11:00 AM IST on 9 December 2026**. Page 2 allows an existing project and limits the demo and submission to features newly developed during the event. The 7 December repository, handwriting changes and recordings are preparation. The organizer will announce the slides/docs submission format on the day. Registration is at 8:00 AM IST on 8 December at IIIT Lucknow. Bring the Luma QR, eligibility proof, laptop, charger and adapters.
 

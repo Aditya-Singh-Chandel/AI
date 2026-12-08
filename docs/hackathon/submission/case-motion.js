@@ -18,29 +18,28 @@
   function heading(mark,title,hi){
     return text(35,34,mark,17,orange,700)+text(35,99,title,49,ink,650)+text(36,143,hi,27,muted,500);
   }
-  function route(p){
-    let s=heading("TRIP COMPARISON   /   लखनऊ","What does the second stop cost?","वही पर्चा और वही मात्रा। पहली वापसी यात्रा का अनुमान ₹0।");
-    function pathRow(y,xs,labels,descs,price,caption,color,start){
-      let a=rect(30,y-56,1400,159,16,"#fffdf5","#c4d2bf");
-      const prog=Math.max(0,Math.min(1,(p-start)/.60));
-      for(let i=0;i<xs.length-1;i++)a+=track(xs[i],y,xs[i+1],y,prog*(xs.length-1)-i,color);
-      for(let i=0;i<xs.length;i++){
-        a+=circle(xs[i],y,11,"#f9f7e9")+circle(xs[i],y,7,color);
-        a+=text(xs[i],y+41,labels[i],22,ink,650,"middle")+text(xs[i],y+70,descs[i],17,muted,500,"middle");
-      }
-      const z=prog*(xs.length-1),i=Math.min(xs.length-2,Math.floor(z)),cx=xs[i]+(xs[i+1]-xs[i])*(z-i);
-      a+=circle(cx,y,17,color)+circle(cx,y,6,"#fff4cc");
-      a+=text(1385,y+13,price,48,color,700,"end")+text(1385,y+54,caption,18,muted,550,"end");
-      return a;
+  function route(p) {
+    let s = heading("CONFIRMED PRICES   /   पूरी खरीद", "What comes out of Meera’s pocket?", "दवा की पूरी मात्रा और आने-जाने के खर्च से अंतिम विकल्प चुनें।");
+    function bar(y, label, meds, fare, shade) {
+      const x = 315, unit = 13;
+      const medicineProgress = Math.min(1, p * 1.7);
+      const fareProgress = Math.max(0, Math.min(1, (p - .42) * 2.5));
+      let row = text(35,y+32,label,25,ink,650);
+      row += rect(x,y,800,49,5,"#e1e8d9");
+      row += rect(x,y,Math.max(.1,meds*unit*medicineProgress),49,5,shade);
+      if (fare) row += rect(x+meds*unit,y,Math.max(.1,fare*unit*fareProgress),49,3,"#bd8747");
+      row += text(x,y+84,"₹"+meds+" medicine   +   ₹"+fare+" extra fare",22,muted);
+      row += text(1360,y+39,"₹"+(meds+fare),42,ink,700,"end");
+      return row;
     }
-    s+=pathRow(254,[140,493,865,1050],["Home","Gomti Care","Kendra","Home"],["घर","2 packs · ₹36","1 pack · ₹12","घर"],"₹60","₹48 + ₹12 fare",orange,0);
-    s+=pathRow(427,[140,583,1050],["Home","Gomti Care","Home"],["घर","2 × ₹18 + ₹20","घर"],"₹56","₹4 left from ₹60",green,.17);
+    s += bar(223,"Two shops / दो दुकानें",48,12,"#508268");
+    s += bar(378,"One shop / एक दुकान",56,0,"#245f46");
     return s;
   }
   function architecture(p,lane){
-    let s=heading("TECHNICAL EXECUTION   /   डेटा प्रवाह",lane?"How the pharmacy reply reaches Meera":"How a medicine becomes a priced trip",lane?"जवाब दर्ज होने के बाद स्क्रीन नया हिसाब पढ़ती है।":"एआई पर्चा पढ़ता है। पुष्ट दवा की कीमत पूरे पैक और यात्रा से निकलती है।");
+    let s=heading("TECHNICAL EXECUTION   /   डेटा प्रवाह",lane?"How the pharmacy reply reaches Meera":"How a prescription becomes a price",lane?"जवाब दर्ज होने के बाद स्क्रीन नया हिसाब पढ़ती है।":"एआई पर्चा पढ़ता है। पुष्ट दवा की कीमत पूरे पैक और यात्रा से निकलती है।");
     const layers=[
-      [["Citizen","हिन्दी • photo • voice"],["FastAPI + LangGraph","OCR or Whisper"],["Exact presentation","confirm all 5 fields"],["Trip quote","whole packs + fare"]],
+      [["Citizen","हिन्दी • photo • voice"],["FastAPI + LangGraph","OCR or Whisper"],["Exact presentation","salts • strength • form"],["Trip quote","rank whole-pack cost"]],
       [["Pharmacy button","available / sold out"],["Signed webhook","verify shop & ticket"],["PostgreSQL","commit stock report"],["Redis → SSE","refresh citizen quote"]]
     ];
     [0,1].forEach(r=>{
@@ -57,27 +56,36 @@
     s+=text(35,499,"PMBI + UP EDL   •   pgvector guide passages   •   local PII text masking   •   OSRM return routes",21,muted,550);
     return s;
   }
-  function pool(p){
-    let s=heading("SCALABILITY   /   स्थानीय पूल परीक्षण","Sixteen clients share four database connections","PgBouncer transaction pooling   •   16/16 transactions completed");
-    const ys=[237,303,369,435],colors=["#28775b","#b57436","#4e807e","#897d42"];
-    ys.forEach((y,j)=>{
-      for(let i=0;i<4;i++){
-        const x=115+i*79,start=.035*(i+j);
-        s+=rect(x-26,y-18,54,36,6,p>start?colors[j]:"#cfdbca")+text(x,y+7,String(j*4+i+1),16,"#fff8e8",700,"middle");
-      }
-      s+=track(400,y,615,337,Math.max(0,p*2.3-j*.13),colors[j],3);
-      s+=track(838,337,1054,y,Math.max(0,p*2.2-.75-j*.13),colors[j],4);
-      s+=rect(1064,y-22,269,45,8,p>.40+j*.08?colors[j]:"#c6d4c0")+text(1080,y+8,"Postgres backend "+(j+1),21,"#fff8eb",650);
+  function scale(p, lane) {
+    const rows = lane ? [
+      ["START WITH A DURABLE JOB  /  पहले कतार", ["Stock + outbox","Retry worker","Delivery / alert"]],
+      ["WHEN SERVICES NEED REPLAY  /  अलग रीडर", ["Stock event","Keyed Kafka log","Quote + district groups"]]
+    ] : [
+      ["PILOT IN ONE CATCHMENT  /  एक इलाक़ा", ["Opt-in pharmacies","Review packs + prices","Check actual pickup"]],
+      ["OPERATE IT SAFELY  /  रोज़ का काम", ["Verify each reply","Retry + reconcile","Audit price + consent"]]
+    ];
+    let s = heading("PRODUCTION PATH   /   पायलट से ज़िले तक",
+      lane ? "Choose the event system for the workload" : "What has to work before a wider rollout?",
+      lane ? "पहले कतार का विलंब और दोबारा पढ़ने की ज़रूरत मापें।" : "पहले परिवार को सही दवा और सही दाम पर पूरी खरीद मिलनी चाहिए।");
+    rows.forEach(([label,nodes],r) => {
+      const y = 222 + r*136;
+      s += text(38,y-17,label,18,orange,700);
+      nodes.forEach((name,k) => {
+        const x=38+k*474, active=p*3.5>=k+r*.35;
+        s+=rect(x,y,391,68,8,active?"#205c46":"#e4ecde");
+        s+=text(x+20,y+43,name,24,active?"#fffaf0":muted,600);
+        if(k<2) s+=track(x+397,y+34,x+466,y+34,p*3.4-k-r*.35,green,5);
+      });
     });
-    s+=rect(613,277,223,118,13,ink)+text(724,327,"PgBouncer",29,"#fff8e8",650,"middle")+text(724,365,"pool size = 4",21,"#d9e6d3",500,"middle");
-    s+=text(95,510,"16 concurrent pgbench clients",21,muted,550)+text(1058,510,"4 distinct pg_backend_pid() values",19,muted,550);
+    s+=text(38,510,lane ? "Local replay: 4 records, 3 changes per reader, 0 additional effects after replay."
+      : "Pilot measures: complete pickups  •  quoted vs paid  •  cost per fulfilled prescription",21,muted,550);
     return s;
   }
   function show(id,p,lane=0){
     if(!["trip","architecture","scale"].includes(id))return;
     let host=document.getElementById("motionPlate");
     if(!host){host=document.createElement("div");host.id="motionPlate";document.querySelector(".visual").append(host)}
-    const markup=id==="trip"?route(p):id==="scale"?pool(p):architecture(p,lane);
+    const markup=id==="trip"?route(p):id==="scale"?scale(p,lane):architecture(p,lane);
     host.innerHTML='<svg xmlns="'+ns+'" viewBox="0 0 1466 550" role="img" aria-label="Animated '+id+' diagram" font-family="Segoe UI, Nirmala UI, sans-serif"><rect width="1466" height="550" rx="18" fill="'+paper+'"/>'+markup+'</svg>';
   }
   let frame=0;
@@ -85,7 +93,7 @@
   function play(){
     if(document.getElementById("motionPlate")){clear();return}
     const current=window.caseDemo.current,start=performance.now();
-    const step=now=>{if(window.caseDemo.current!==current){clear();return}const t=(now-start)/4500;show(current,Math.min(1,current==="architecture"&&t>1?t-1:t),current==="architecture"&&t>1?1:0);if(t<(current==="architecture"?2:1))frame=requestAnimationFrame(step)};
+    const step=now=>{if(window.caseDemo.current!==current){clear();return}const t=(now-start)/4500;show(current,Math.min(1,["architecture","scale"].includes(current)&&t>1?t-1:t),["architecture","scale"].includes(current)&&t>1?1:0);if(t<(["architecture","scale"].includes(current)?2:1))frame=requestAnimationFrame(step)};
     frame=requestAnimationFrame(step);
   }
   window.caseMotion={show,clear,play};

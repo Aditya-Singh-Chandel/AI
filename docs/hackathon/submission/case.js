@@ -15,13 +15,15 @@ const nhs = "https://www.nhs.uk/medicines/ibuprofen-for-adults/";
 const warfarin = "https://www.nhs.uk/medicines/warfarin/";
 const officialScheme = "https://nha.gov.in/PM-JAY";
 const pages = [
-  ["opening","LUCKNOW · A FAMILY’S QUESTION","One prescription. One trip?","एक पर्चा। एक ही चक्कर?","Meera has ₹60 and two medicines to collect.","मीरा के पास ₹60 हैं और दो दवाएँ लेनी हैं।","hero"],
+  ["opening","LUCKNOW   /   मीरा का पर्चा","What should 15 tablets cost?","15 गोलियों का सही खर्च?","Meera has ₹60 for two medicines. First she checks what is inside the cheaper pack.","मीरा के पास दोनों दवाओं के लिए ₹60 हैं। पहले सस्ते पैक के घटक मिलाएँ।","hero"],
   ["read","01  /  दवा पहचानें","Read the prescription","पर्चे पर क्या लिखा है?","Type, speak or photograph the prescription. Check every line.","लिखें, बोलें या फ़ोटो लें। हर पंक्ति जाँचें।","mint"],
+  ["composition","01  /  दवा और दाम","What's inside Calpol 500?","कैलपोल 500 में क्या है?","Compare the exact formulation, then rank confirmed whole-pack prices for all 15 tablets.","पूरी दवा की पहचान मिलाएँ। फिर 15 गोलियों के पुष्ट दाम देखें।","gold"],
+  ["voice","01  /  बोलकर खोजें","Say the medicine name","दवा का नाम बोलें","Meera can correct what the phone heard and listen to the checked line.","मीरा सुना हुआ नाम सुधार सकती हैं और सही पंक्ति सुन सकती हैं।","mint"],
   ["review","01  /  दवा पहचानें","What does the last word say?","आख़िरी शब्द साफ़ नहीं है","A missing suffix can change the ingredients.","एक अधूरा नाम दवा के घटक बदल सकता है।","gold"],
   ["privacy","01  /  निजता","Share the medicine line","पहचान छिपाकर साझा करें","Our Indian PII model runs locally on the extracted text.","हमारा मॉडल पढ़े गए पाठ में निजी जानकारी स्थानीय रूप से पहचानता है।","dark"],
   ["context","02  /  सही जानकारी","What else matters for Meera?","उम्र के अलावा क्या पूछें?","Medicine, health history and current medicines shape the questions she takes to the pharmacist.","दवा, स्वास्थ्य और चल रही दवाएँ तय करती हैं कि फ़ार्मासिस्ट से क्या पूछना है।","mint"],
   ["stock","03  /  दुकान से पूछें","Ask before she travels","निकलने से पहले दुकान से पूछें","Up to 5 opted-in shops within 3 km. A shop and formulation share a two-hour cooldown.","3 किमी में अधिकतम 5 सहमत दुकानें। उसी दवा पर दोबारा पूछने से पहले 2 घंटे।","dark"],
-  ["trip","03  /  आने-जाने का खर्च","Which trip fits ₹60?","साठ रुपये में कौन सा चक्कर?","Same prescription. Fifteen paracetamol tablets and ten cetirizine tablets.","वही पर्चा। पैरासिटामोल की 15 और सेटिरिज़िन की 10 गोलियाँ।","gold"],
+  ["trip","03  /  आने-जाने का खर्च","What will Meera actually pay?","मीरा को कुल कितना देना है?","Same prescription. Fifteen paracetamol tablets and ten cetirizine tablets.","वही पर्चा। पैरासिटामोल की 15 और सेटिरिज़िन की 10 गोलियाँ।","gold"],
   ["sheet","04  /  काउंटर पर","A price sheet she can carry","दो भाषाओं में कीमत की पर्ची","A dated public price and a stock confirmation answer different questions.","सूची की कीमत और दुकान का स्टॉक, दोनों की अलग जाँच होती है।","mint"],
   ["liquid","04  /  काउंटर पर","Buy enough liquid","पूरी बोतलों का हिसाब","Compare complete packs for the confirmed volume. Keep the leftover visible.","तय मात्रा के लिए पूरी बोतलों की कीमत और बची मात्रा देखें।","gold"],
   ["bill","04  /  काउंटर पर","Check the strip and the bill","स्ट्रिप और बिल जाँचें","Read the printed strength first. Then compare a dated purchase with its applicable price order.","पहले स्ट्रिप की ताकत जाँचें। फिर खरीद की तारीख के हिसाब से मूल्य आदेश देखें।","dark"],
@@ -30,9 +32,8 @@ const pages = [
   ["refill","05  /  घर पर देखभाल","Collect before supply runs out","दवा ख़त्म होने से पहले लें","Start on 9 December. Use only the daily counts already recorded.","9 दिसंबर से गिनें। पहले से दर्ज रोज़ की खपत इस्तेमाल करें।","mint"],
   ["restock","06  /  दुकान और ज़िला","Count the shelf before reordering","ऑर्डर से पहले बचा स्टॉक गिनें","An invoice records a delivery. The pharmacist counts what is still on the shelf.","बिल से आई मात्रा पता चलती है। बची मात्रा फ़ार्मासिस्ट गिनता है।","dark"],
   ["architecture","07  /  तकनीक","How one reply changes a trip","एक उत्तर से यात्रा कैसे बदलती है","The language tools read; a confirmed product, quantity and price drive the calculation.","भाषा के टूल पढ़ते हैं। हिसाब पुष्ट दवा, संख्या और कीमत से होता है।","mint"],
-  ["scale","07  /  तकनीक","Sixteen clients. Four database connections.","सोलह क्लाइंट। चार डेटाबेस कनेक्शन।","Two local measurements with different workloads.","दो अलग कामों के स्थानीय माप।","dark"],
-  ["voice","08  /  हिन्दी आवाज़","Set up Hindi voice","हिन्दी आवाज़ कैसे चलाएँ","Audio is editable before lookup. Speaker playback uses a device voice.","खोज से पहले बोले हुए शब्द जाँचें। जवाब यंत्र की आवाज़ में सुनें।","mint"],
-  ["close","LUCKNOW · MEERA’S ANSWER","Both medicines. One stop.","दोनों दवाएँ। एक ही चक्कर।","₹56 at the confirmed shop. ₹4 left for Meera.","पुष्ट दुकान पर ₹56। मीरा के पास ₹4 बचे।","hero"]
+  ["scale","07  /  तकनीक","When a district searches at once","जब पूरे ज़िले से खोज आए","Search, stock writes and district reporting have different workloads.","खोज, स्टॉक के जवाब और ज़िला रिपोर्ट का काम अलग चलता है।","dark"],
+  ["close","LUCKNOW   /   मीरा का जवाब","Both medicines for ₹56.","दोनों दवाएँ ₹56 में।","The salts match. The price covers the full quantity. The pharmacy has confirmed both lines.","घटक मेल खाते हैं। पूरी मात्रा का दाम मालूम है। दुकान ने दोनों दवाओं की पुष्टि की है।","hero"]
 ];
 const link = (label,url) => '<a class="smallLink" target="_blank" rel="noopener" href="'+esc(url)+'">'+esc(label)+' ↗</a>';
 const card = (name,tag,body,cls="") => '<article class="card '+cls+'"><div class="bar"><span>'+name+'</span><small>'+tag+'</small></div><div class="body">'+body+'</div></article>';
@@ -48,10 +49,10 @@ const num = (id,label,value,min=1,max=999) => '<label>'+label+'<input type="numb
 const input = (id,label,value,type="text") => '<label>'+label+'<input id="'+id+'" type="'+type+'" value="'+esc(value)+'"></label>';
 const rail = n => '<div class="rail"><i style="width:'+n+'%"></i></div>';
 const flow = nodes => '<div class="flow">'+nodes.map(([a,b])=>'<div class="node"><strong>'+a+'</strong><span>'+b+'</span></div>').join('<span class="arrow">→</span>')+'</div>';
-const hints = {"opening":"Fictional household • Lucknow, Uttar Pradesh","read":"Local OCR • synthetic paper","review":"Synthetic crop • ambiguity stays visible","privacy":"Indic PII • Presidio + MiniLM-L12 v5 • local ONNX INT8","context":"Evidence and questions for pharmacist review","stock":"WhatsApp button format • local transport fixture","trip":"Fictional inventory • first return fare ₹0","sheet":"Public catalogue snapshot • 8 Dec 2026","liquid":"Public MRP and a fictional 100 mL offer","bill":"Historical price order • fictional bill","batch":"Historical CDSCO bulletin • May 2025","cabinet":"Public sources • illustrative cabinet","refill":"Fictional stock and arrival dates","restock":"Fictional shop and district reports","architecture":"DawaGhar application and case integration","scale":"Local results • pool probe and search benchmark","voice":"Server-side recognition • device playback","close":"Fictional stock and fare • worked case"};
+const hints = {"composition":"PMBI #23 and #511 • exact catalogue identity • fictional shop reports","opening":"Fictional household • Lucknow, Uttar Pradesh","read":"Local OCR • synthetic paper","review":"Synthetic crop • ambiguity stays visible","privacy":"Indic PII • Presidio + MiniLM-L12 v5 • local ONNX INT8","context":"Evidence and questions for pharmacist review","stock":"WhatsApp button format • local transport fixture","trip":"Fictional inventory • first return fare ₹0","sheet":"Public catalogue snapshot • 8 Dec 2026","liquid":"Public MRP and a fictional 100 mL offer","bill":"Historical price order • fictional bill","batch":"Historical CDSCO bulletin • May 2025","cabinet":"Public sources • illustrative cabinet","refill":"Fictional stock and arrival dates","restock":"Fictional shop and district reports","architecture":"DawaGhar application and case integration","scale":"Local search, pool and Kafka replay measurements","voice":"Hindi input • citizen-reviewed transcript","close":"Fictional stock and fare • worked case"};
 const stored = (key,fallback) => {try{return JSON.parse(localStorage.getItem("dg.film."+key))??fallback}catch{return fallback}};
 const save = (key,val) => {try{localStorage.setItem("dg.film."+key,JSON.stringify(val))}catch{}};
-const fresh = () => ({read:[],approved:false,review:false,masked:"",entities:[],context:[],scheme:false,asked:false,reply:"",one:7600,split:4800,fare:12,hold:false,sheetUnits:15,brand:"Calpol",liquidNeed:100,otherStrength:"5",bill:false,billPaid:2200,tax:5,billStrength:"500",billDate:"2026-04-02",billUnits:20,batch:"KA1334",maker:"KAPL",lotNotice:false,watch:stored("watch",""),cab:false,combo:true,war:false,refill:false,count:4,target:12,order:stored("order",null),district:false,guide:false,voice:false,pub:false,arrival:11,lang:"en"});
+const fresh = () => ({candidate:'23',matchedCandidate:null,localRanking:null,rankUnits:15,read:[],approved:false,review:false,masked:"",entities:[],context:[],scheme:false,asked:false,reply:"",one:7600,split:4800,fare:12,hold:false,sheetUnits:15,brand:"Calpol",liquidNeed:100,otherStrength:"5",bill:false,billPaid:2200,tax:5,billStrength:"500",billDate:"2026-04-02",billUnits:20,batch:"KA1334",maker:"KAPL",lotNotice:false,watch:stored("watch",""),cab:false,combo:true,war:false,refill:false,count:4,target:12,order:stored("order",null),district:false,guide:false,voice:false,pub:false,arrival:11,lang:"en"});
 let state=fresh(), page=0, session=null, busy=false, pageEpoch=0;
 const txt = (en,hi) => state.lang==="hi"?hi+" / "+en:en+" / "+hi;
 const act = (id,en,hi,alt=false) => btn(id,txt(en,hi),alt);
@@ -63,7 +64,8 @@ async function room(){if(!session)session=await api("/api/rooms",{});return sess
 async function updateQuote(){const r=await room();const q=await api("/api/"+r.room+"/quote",{lines:[{product:0,units:15},{product:1,units:10}]});state.one=q.fewest.total;state.split=q.cheapest.total;}
 function priceSheet(){
   const n=state.sheetUnits, packs=Math.ceil(n/10), matched=state.brand==="Calpol";
-  return {packs,total:matched?packs*656:null,brand:matched?packs*1800:null};
+  const brandPacks=Math.ceil(n/15);
+  return {packs,brandPacks,total:matched?packs*656:null,brand:matched?brandPacks*3600:null};
 }
 function deskPanel(){
   const answered=!!state.reply;
@@ -78,7 +80,7 @@ function sheetPanel(){
   const s=priceSheet(),matched=s.total!==null;
   return card("Counter copy · दाम की पर्ची","08 DEC 2026",
     '<div class="inputs">'+opts("brand","Brand / ब्रांड",[["Calpol","Calpol 500 · standard tablet"],["unknown","Unreadable brand / अस्पष्ट नाम"]],state.brand)+num("units","Tablets / गोलियाँ",state.sheetUnits,1,999)+'</div>'+
-    (matched?row("PMBI #23 · Paracetamol 500 mg","10 per pack · ₹6.56 public MRP",s.packs+" × ₹6.56")+ledger(tile("WHOLE PACKS / पूरे पैक",money(s.total),s.packs+" packs for "+state.sheetUnits+" tablets"),tile("COMPARABLE DIFFERENCE",money(s.brand-s.total),"Fictional brand quote "+money(s.brand),true)):msg("warning","Unmatched / नाम अपुष्ट","Excluded from the price difference."))+
+    (matched?row("PMBI #23 · Paracetamol 500 mg","10 per pack · ₹6.56 public MRP",s.packs+" × ₹6.56")+ledger(tile("WHOLE PACKS / पूरे पैक",money(s.total),s.packs+" packs for "+state.sheetUnits+" tablets"),tile("COMPARABLE DIFFERENCE",money(s.brand-s.total),s.brandPacks+" × ₹36 for 15 per strip · sample quote",true)):msg("warning","Unmatched / नाम अपुष्ट","Excluded from the price difference."))+
     source("Additional unreadable line · unresolved / अस्पष्ट पंक्ति अलग। "+link("PMBI",pmbi))+
     actions(act("sheet","Update","हिसाब करें"),act("print","Print sheet","पर्ची छापें",true),'<a class="btn alt" href="offline-brand-index.zip" download>Offline brands / ऑफ़लाइन सूची ↓</a>'));
 }
@@ -135,7 +137,8 @@ function contextPanel(){
     actions(act("scheme","Hospital scheme guide","अस्पताल योजना"),link("PM-JAY",officialScheme),link("Medicine information",nhs)));
 }
 function panel(id){
-  if(id==="opening"||id==="close")return "";
+  if(id==="opening"||id==="close")return caseCover(id==="close");
+  if(id==="composition")return compositionPanel();
   if(id==="read")return card("Prescription reader · पर्चा पढ़ें","LOCAL OCR / स्थानीय",
     (state.read.length?state.read.map((line,i)=>'<div class="line"><label class="rxfield">Line '+(i+1)+' / पंक्ति<input class="rxedit" id="rx'+i+'" value="'+esc(line)+'" maxlength="110" '+(state.approved?'readonly':'')+'></label></div>').join(""):
     '<img class="paperImage" src="case-prescription.png" alt="Synthetic printed prescription for fifteen paracetamol and ten cetirizine tablets">')+
@@ -193,21 +196,8 @@ function panel(id){
     (state.guide?flow([["Shop button","signed webhook"],["PostgreSQL","commit report"],["Redis → SSE","refresh quote"]]):
       msg("info","pgvector → sourced guidance · OSRM → road distance","Private pharmacist crop access expires after 15 minutes."))+
     actions(act("architecture","Trace shop reply","दुकान का उत्तर देखें")));
-  if(id==="scale")return card("Two measured runs · दो माप","LOCAL EVIDENCE",
-    flow([["16 clients","concurrent pgbench"],["PgBouncer","transaction pool = 4"],["4 backends","16/16 committed"]])+
-    ledger(tile("WARM SEARCH","64 / 64","8 concurrent · all returned"),tile("TAIL LATENCY","190 ms","p95 · median 66 ms",true))+
-    msg("info","12 h available · 6 h sold out · 2 h cooldown","Redis wakes subscribers; durable stock survives a cache outage.")+
-    source("The pool probe and the application search run are separate workloads."));
-  if(id==="voice"&&state.dubbing)return card("Record your team · अपनी आवाज़ लगाएँ","FILM NARRATION",
-    row("1 · Record a WAV from time zero","कैप्शन के समय पर शुरुआत से एक पूरी WAV रिकॉर्ड करें।","WAV")+
-    row("2 · Open the submission folder","इसी फ़ोल्डर में रिकॉर्डिंग team.wav नाम से रखें।","")+
-    '<div class="codebox">python voiceover.py team.wav DawaGhar-team.mp4</div>'+
-    msg("positive","New MP4 · नई आवाज़ वाली फ़िल्म","Keeps the picture, captions and music bed. FFmpeg must be available on PATH."));
-  if(id==="voice")return card("Voice settings · आवाज़ सेटअप","SERVER + PHONE",
-    '<div class="codebox">.&#92;.pilot&#92;Scripts&#92;Activate.ps1<br>python -m pip install -r requirements-voice.txt<br>python tools/prepare_whisper.py<br>.&#92;start.ps1</div>'+
-    row("Finder → हिन्दी → माइक्रोफ़ोन","localhost or HTTPS · 20 seconds per clip","🎙")+
-    (state.voice?'<div class="inputs">'+input("transcript","Whisper transcript / जो सुना, उसे जाँचें",state.transcript)+'</div>'+actions(act("playquery","Read checked text","जाँचा पाठ सुनें")):actions(act("voice","Transcribe Hindi clip","हिन्दी आवाज़ पढ़ें")))+
-    actions(act("dubbing","Use your team’s voice in the film","फ़िल्म में अपनी आवाज़",true)));
+  if(id==="scale")return scalePanel();
+  if(id==="voice")return speechPanel();
   return "";
 }
 const appScreens={
@@ -218,7 +208,7 @@ const appScreens={
   cabinet:["illness.webp","Illness topics · बीमारी की जानकारी","Search 28 bilingual topics","डॉक्टर से बात के लिए नोट तैयार करें।","Official patient guides and the existing prescription stay within reach."],
   refill:["records.webp","Private records · निजी पर्चे","A saved prescription starts a search","पुराने पर्चे से दवा फिर खोजें।","Guest discovery and signed-in personal records have separate access."],
   restock:["district.webp","District reports · ज़िले की रिपोर्ट","One response from three shops","दो दुकानों की स्थिति अज्ञात है।","District, tehsil, facility filters and a downloadable CSV."],
-  voice:["finder.webp","Citizen finder · नागरिक ऐप","Speak, edit, confirm, listen","बोलें, शब्द जाँचें, फिर सुनें।","Browser microphone on HTTPS or localhost."]
+  voice:["finder.webp","Citizen finder · नागरिक ऐप","Speak, edit, confirm, listen","बोलें, शब्द जाँचें, फिर सुनें।","Confirm the wording, then listen in Hindi."]
 };
 let showingNative=false;
 function nativePanel(id){
@@ -332,6 +322,10 @@ async function perform(action){
     case "architecture":state.guide=true;break;
     case "voice":{
       let transcript="पेरासिटामूल 500 मिली ग्राम";
+      if (!film) {
+        const sampleAudio = new Audio("hindi-query.wav");
+        sampleAudio.play().catch(() => {});
+      }
       if(connected){
         const clip=await fetch("hindi-query.wav");const r=await fetch("/api/voice/transcribe?language=hi",{method:"POST",body:await clip.blob()});
         if(!r.ok)throw Error(txt("Whisper is unavailable. Use text or prepare the model.","व्हिस्पर उपलब्ध नहीं। लिखें या मॉडल लगाएँ।"));
@@ -340,7 +334,10 @@ async function perform(action){
       state.transcript=transcript;state.voice=true;break;
     }
     case "playquery":state.transcript=$("transcript").value;if(!film)speak(state.transcript,"hi");break;
-    case "dubbing":state.dubbing=true;break;
+    case "check-composition": await checkComposition(); break;
+    case "rank-prices": await rankPrices(); break;
+    case "scale-evidence": state.scaleEvidence=true; break;
+    case "scale-pilot": state.scaleEvidence=false; break;
   }
 }
 async function clickAction(action){
@@ -349,6 +346,14 @@ async function clickAction(action){
   catch(error){notify(error.message);if(film)throw error}
   finally{busy=false}
 }
+$("panel").addEventListener("change", event => {
+  if (event.target.id === "candidatePack") {
+    state.candidate = event.target.value;
+    state.matchedCandidate = null;
+    state.localRanking = null;
+    draw();
+  }
+});
 $("panel").addEventListener("click",e=>{const b=e.target.closest("[data-do]");if(b)clickAction(b.dataset.do)});
 $("chapters").innerHTML=pages.map(p=>'<option value="'+p[0]+'">'+esc(p[2])+" · "+esc(p[3])+'</option>').join("");
 $("chapters").onchange=e=>go(e.target.value);
