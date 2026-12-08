@@ -321,6 +321,12 @@ public final class Journey extends Instrumentation {
                 seek(n->{String row=text(n.getText());return row.contains("QA Pharmacy West")&&row.contains("unconfirmed");});
                 seek(n->{String route=text(n.getText());return route.contains("₹11.00")&&route.contains("QA Pharmacy East")
                     &&route.contains("QA Pharmacy West")&&route.contains("km");});
+                has("Cheapest confirmed Jan Aushadhi generic");
+                has("Jan Aushadhi catalogue estimates. Call to confirm stock.");
+                field("Estimated return travel fare (₹ per km)","0");
+                if(shell("dumpsys input_method").contains("mInputShown=true"))shell("input keyevent KEYCODE_BACK");
+                click("Check centres and partner stock");
+                has("Medicines ₹11.00 + return travel ₹0.00 = ₹11.00");
             }
         }
     }

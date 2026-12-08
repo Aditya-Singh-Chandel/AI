@@ -120,6 +120,9 @@ class PickupCostTests(unittest.TestCase):
         q = self.quote(items,**origin)
         route = q["trips"]["options"][0]
         self.assertEqual((route["distance_method"],route["total"],q["next_step"]),("unreachable",None,"verify_stock"))
+        no_route = httpx.Response(400,json={"code":"NoTable"},request=httpx.Request("GET","http://local-router.invalid"))
+        with patch("trip_distances.httpx.get",return_value=no_route):
+            self.assertIsNone(self.quote(items,**origin)["trips"]["options"][0]["total"])
         with patch("trip_distances.httpx.get",side_effect=httpx.ConnectError("offline")):
             route = self.quote(items,**origin)["trips"]["options"][0]
         self.assertEqual(route["distance_method"],"estimate")

@@ -624,8 +624,18 @@ final class StockScreen {
             excluded(trips.optJSONArray("covered"), meds, view);
         }
         for (JSONObject route : options.subList(0, Math.min(3, options.size()))) {
-            tripAmounts(route, view);
             JSONArray stops = route.optJSONArray("stops"), allocation = route.optJSONArray("allocation");
+            JSONArray legs = route.optJSONArray("legs_m");
+            List<String> path = new ArrayList<>();
+            path.add(t("PIN centre", "पिन केंद्र"));
+            for (int j = 0; j < stops.length(); j++) {
+                if (!legs.isNull(j)) path.add(String.format(Locale.US, "%.2f km", legs.optLong(j) / 1000.0));
+                path.add(stores.get(stops.optInt(j)).optString("name"));
+            }
+            if (!legs.isNull(stops.length())) path.add(String.format(Locale.US, "%.2f km", legs.optLong(stops.length()) / 1000.0));
+            path.add(t("PIN centre", "पिन केंद्र"));
+            a.text(view, android.text.TextUtils.join(" → ", path) + " · " + t("Medicine subtotal", "दवा का कुल") + " " + rupees(route.optLong("medicines")), 16, true);
+            tripAmounts(route, view);
             for (int j = 0; j < stops.length(); j++) {
                 int stop = stops.optInt(j);
                 JSONObject shop = stores.get(stop);
@@ -645,6 +655,9 @@ final class StockScreen {
             tripAmounts(centre, view);
             if (!centre.isNull("phone")) dial(view, centre.optString("phone"));
         }
+        if (java.util.stream.Stream.concat(options.stream(), counters.stream())
+                .anyMatch(r -> "road".equals(r.optString("distance_method")) || "mixed".equals(r.optString("distance_method"))))
+            a.text(view, "OSRM · © OpenStreetMap contributors · openstreetmap.org/copyright", 14, false);
     }
 
     private void dial(LinearLayout view, String phone) {

@@ -28,9 +28,13 @@ def road_matrix(points):
     coords = ";".join(f"{lon:.5f},{lat:.5f}" for lat, lon in points)
     def fetch():
         response = httpx.get(url + "/table/v1/driving/" + coords, params={"annotations":"distance"},
-                             timeout=httpx.Timeout(2.5, connect=.8), follow_redirects=False)
-        response.raise_for_status()
+                             timeout=httpx.Timeout(2.5, connect=.8), follow_redirects=False, trust_env=False)
+        if response.status_code not in (200, 400):
+            response.raise_for_status()
         result = response.json()
+        if result.get("code") == "NoTable":
+            return {"distances":[[None] * len(points) for _ in points], "valid":[True] * len(points)}
+        response.raise_for_status()
         matrix = result.get("distances")
         if result.get("code") != "Ok" or not isinstance(matrix, list) or len(matrix) != len(points):
             raise ValueError("Incomplete road matrix")
