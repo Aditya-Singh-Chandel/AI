@@ -8,6 +8,16 @@ Programme guidance uses source-linked facility lists and three optional question
 
 At the partner desk, operators can review an OCR shelf card or CSV, resolve unclear fields, and publish exact codes together. Duplicate rows, implausible prices and revision conflicts leave inventory intact. Partners control discount, listing, requests and pickup confirmations. District reporting aggregates availability with separate unknown counts. Rehearsal data is isolated. Cache outages preserve search through SQLite. Temporary crops, OCR limits and room expiry work across requests and restarts.
 
+### Search, stock and pickup behavior
+
+* An exact public pack code selects that code. English and Hindi pack searches retain the medicine name, decimal strength and unit. A new single-medicine search can add its selected pack to the trip even when an earlier prescription is still on screen.
+* A request for whole packs uses the entered pack count. Unit requests round up to complete packs. The stock check, quote and call list use the same quantity. A pharmacy can update the reported price and quantity while retaining its previously confirmed units per pack. Stale revisions leave all three values intact.
+* A stock-check message uses the pharmacy's discounted pack price. Each pharmacist request keeps a distinct number across expiry, cleanup and restart. A new reply can be recorded while an earlier reply is still counted in the district report. Pickup codes disappear when their hold expires.
+* The downloaded directory returns the same ordered centres and PIN or district scope as the online directory. District reports can be filtered by each supported facility type in both languages.
+* A signed-in citizen can save a pack already present in the tab's guest list. A damaged tab draft still allows the planner or medicine list to open. A pharmacy listing needs a nonblank name and address and a six-digit PIN starting with 1–9.
+* Refill estimates and stock entry use the published unit count for counted packs, including tablets in a bottle. A volume such as 100 ml alone does not establish a tablet count.
+* The shipped Leaflet styles can load their map icons from the app. The architecture page lists the citizen search, account and medicine-removal routes exposed by the running server.
+
 ## Evidence for the seven-slide template
 
 | Template section | Evidence for the project |

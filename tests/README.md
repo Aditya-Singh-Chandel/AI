@@ -2,16 +2,19 @@
 
 ## Run from the repository root
 
-Use Python 3.12 with the packages in `requirements.txt`, Node, and Chromium. The Windows launcher installs the Python packages in `.pilot`. On Linux install Tesseract with its English and Hindi language packs. On Windows enable a supported Windows OCR language.
+Use Python 3.12, Node 20 or newer, and Chromium. The Windows launcher installs the app in `.pilot`. The test requirements add PyMuPDF for cropping the published prescriptions. On Linux install Tesseract with its English and Hindi language packs. On Windows enable a supported Windows OCR language.
 
 ```powershell
+.\.pilot\Scripts\python.exe -m pip install -r tests/requirements.txt
 npm.cmd ci
 npx.cmd playwright-core install chromium
 .\.pilot\Scripts\python.exe tests/verify.py
 .\.pilot\Scripts\python.exe tests/verify_deployment.py
 ```
 
-The first command pair installs browser dependencies once. The local verifier starts its own servers on OS-assigned ports, creates disposable SQLite files, disables project secrets and exits nonzero if a required check fails. It rebuilds both shipped frontend bundles. The deployment verifier requires Docker Compose, builds the shipping image, uses loopback and a unique disposable volume, recreates the container and checks its previous inventory and OCR. Neither verifier needs a running development server.
+Every full release run exercises both printed controls (500 mg and 650 mg) and 13 actual handwritten prescription regions from four hospitals in India. On first use, the verifier downloads the three published editions into the ignored `.local/handwriting-papers/` folder and verifies their SHA-256 hashes. Subsequent runs can use those files offline. To use another local copy, pass `--papers PATH_TO_PDFS`. A missing or changed edition fails the handwriting check. The output reports draft counts and the number of annotated names, strengths and forms recovered. Browser checks verify that the citizen reviews the reading before it can enter a trip.
+
+The local verifier starts its own servers on OS-assigned ports, creates disposable SQLite files, disables project secrets and exits nonzero if a required check fails. It rebuilds both shipped frontend bundles. The deployment verifier requires Docker Compose, builds the shipping image, uses loopback and a unique disposable volume, recreates the container and checks its previous inventory and OCR. Neither verifier needs a running development server.
 
 | Feature | Verification |
 |---|---|
@@ -28,7 +31,6 @@ The first command pair installs browser dependencies once. The local verifier st
 ```powershell
 .\.pilot\Scripts\python.exe tests/verify.py --live
 .\.pilot\Scripts\python.exe tests/verify.py --cloud
-.\.pilot\Scripts\python.exe -m pip install pymupdf==1.26.6
 .\.pilot\Scripts\python.exe tests/verify.py --papers PATH_TO_PDFS
 .\.pilot\Scripts\python.exe tests/verify.py --papers PATH_TO_PDFS --cloud --cloud-handwriting
 ```
@@ -38,6 +40,24 @@ The first command pair installs browser dependencies once. The local verifier st
 Hardware microphone capture, audible Hindi output, live WhatsApp delivery to the consenting handset, a real pharmacy's stock and pickup, and the production host's HTTPS and backup restore need field acceptance. The automated checks exercise the application behavior around those boundaries. [Pilot checklist](../docs/PILOT_CHECKLIST.md)
 
 ## Verification record, 8 December 2026
+
+### Follow-up audit and real-prescription results
+
+The file audit covered all 124 tracked files at Git revision `b4d8375`. The SQLite integrity and full-text index checks passed for 275,373 medicine references. The public pack list had 2,453 unique codes and the directory had 4,585 unique centre IDs. Both slide decks opened, the PNGs decoded, and the rehearsal video decoded through its last frame.
+
+The unchanged verifier from that revision ran against the repaired application. It caught a regression in a brand lookup during review. The corrected candidate passed all 35 baseline test methods with the original expectations. The expanded suite ran 46 test methods, including new stock, request expiry, migration, launcher and handwriting-fixture checks. Five HTTP acceptance methods cover the live application on Windows and the replacement Linux container. The container retained its inventory across replacement.
+
+| OCR input and engine | Produced a draft | Correct name | Correct strength and unit | Correct form | All annotated fields on one line |
+|---|---:|---:|---:|---:|---:|
+| Printed controls, Windows | 2/2 | 2/2 | 2/2 | 2/2 | 2/2 |
+| Printed controls, Linux Tesseract | 2/2 | 2/2 | 2/2 | 2/2 |
+| Published handwriting, Windows | 5/13 | 0/3 | 0/4 | 0/3 | 0/5 |
+| Published handwriting, Windows with contrast enhancement | 5/13 | 0/3 | 0/4 | 0/3 | 0/5 |
+| Published handwriting, Linux Tesseract with contrast enhancement | 12/13 | 0/3 | 0/4 | 0/3 | 0/5 |
+
+Five of the 13 handwritten regions have independently annotated fields. Both browser scanners kept all 13 in review, including readings that returned text. The app required a human choice before adding a medicine to a trip. The live PIB check matched the published pack and read its printed 500 mg strength locally. Gemini, Bhashini and WhatsApp provider behavior used service doubles in this audit.
+
+### Earlier release measurements
 
 | Check | Observed result |
 |---|---|

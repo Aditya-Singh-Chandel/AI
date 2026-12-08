@@ -3,18 +3,28 @@ async function offlineDirectory(url){
   const centres=await (await cache.match("/directory-data/up-centres")).json();
   const pins=await (await cache.match("/directory-data/up-pins")).json();
   const key=decodeURIComponent(url.pathname.split("/").pop()), byDistrict=url.pathname.includes("/districts/");
-  const origin=byDistrict?null:pins[key]?.point;
+  const byCode=(a,b)=>a.code<b.code?-1:a.code>b.code?1:0;
+  if(byDistrict){
+    const rows=centres.filter(c=>c.district===key).map(c=>({...c,km:null}));
+    if(!rows.length)return Response.json({detail:"Unknown district"},{status:404});
+    rows.sort((a,b)=>(a.pin<b.pin?-1:a.pin>b.pin?1:0)||byCode(a,b));
+    return Response.json({centres:rows,as_of:"2026-12-08",same_pin:0,known:true});
+  }
+  if(!/^[1-9][0-9]{5}$/.test(key))return Response.json({detail:"Enter a six-digit PIN"},{status:422});
+  const origin=pins[key]?.point??null;
   function km(point){
     if(!point||!origin)return null;
     const rad=Math.PI/180, a=Math.sin((origin[0]-point[0])*rad/2)**2+Math.cos(origin[0]*rad)*Math.cos(point[0]*rad)*Math.sin((origin[1]-point[1])*rad/2)**2;
     return Math.round(127420*Math.asin(Math.sqrt(Math.min(1,a))))/10;
   }
   const places=centres.map(c=>({...c,km:km(c.point)}));
-  const exact=places.filter(c=>byDistrict?c.district===key:c.pin===key).sort((a,b)=>(a.km??Infinity)-(b.km??Infinity));
-  const nearby=!byDistrict&&exact.length<3&&origin?places.filter(c=>c.pin!==key&&c.km!=null).sort((a,b)=>a.km-b.km).slice(0,3):[];
-  return Response.json({same_pin:exact.length,origin,known:!!(exact.length||origin),as_of:"2026-12-08",centres:[...exact,...nearby]});
+  const ranked=(a,b)=>(a.km??Infinity)-(b.km??Infinity)||byCode(a,b);
+  const exact=places.filter(c=>c.pin===key);
+  const district=exact[0]?.district??pins[key]?.district??null;
+  const nearby=exact.length<3?places.filter(c=>c.pin!==key&&(origin?c.km!=null:c.district===district)).sort(ranked).slice(0,3):[];
+  return Response.json({pin:key,district,same_pin:exact.length,origin,known:!!(exact.length||pins[key]),as_of:"2026-12-08",centres:[...exact.sort(ranked),...nearby]});
 }
-const cacheName="dawaghar-public-v10";
+const cacheName="dawaghar-public-v11";
 const publicFiles=["/style.css","/finder.css","/manifest.webmanifest","/icon192.png","/icon512.png","/pmbjp.json","/offline.html","/index.html","/finder.js","/leaflet.css","/up-edl.json","/directory-data/up-pins","/directory-data/up-centres","/directory-data/districts"];
 self.addEventListener("install",event=>event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(publicFiles))));
 self.addEventListener("activate",event=>event.waitUntil((async()=>{

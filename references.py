@@ -45,6 +45,49 @@ def reference_by_id(ref):
 
 
 FORMS = {"tablets": "tablet", "capsules": "capsule", "drops": "drop", "injections": "injection"}
+STRENGTH = re.compile(r"(?<![\d.])(\d+(?:\.\d+)?)\s*(mcg|mg|ml|iu|g|%)(?![a-z])"
+                      r"(?:\s*(?:/|per\s+)\s*(\d+(?:\.\d+)?)?\s*(ml|l|g)\b)?")
+COMPONENTS = re.compile(r"\s*(?:[+,&]|\band\b)\s*")
+LABEL_WORDS = {"ip","bp","usp","tablet","tablets","capsule","capsules","oral","injection","solution",
+               "sr","er","pr","cr","dr","ec","mg","ml","mcg","iu","g","l"}
+
+
+def listed_strengths(text):
+    return {(amount,unit,(count or "1") if denominator else "",denominator)
+            for amount,unit,count,denominator in STRENGTH.findall(text)}
+
+
+def strength_filter(query):
+    clauses = []
+    for clause in COMPONENTS.split(query):
+        strengths = listed_strengths(clause)
+        if strengths:
+            names = set(re.findall(r"[a-z]+",STRENGTH.sub(" ",clause))) - LABEL_WORDS
+            clauses.append((strengths,names))
+
+    def supports(row):
+        if not clauses:
+            return True
+        title, composition = (row[k].casefold().replace("μg","mcg").replace("µg","mcg") for k in ("name","composition"))
+        present = listed_strengths(title) | listed_strengths(composition)
+        if any(not required <= present for required,_ in clauses):
+            return False
+        if not (COMPONENTS.search(composition) or COMPONENTS.search(title)):
+            return True
+        ingredients = COMPONENTS.split(composition)
+        title_parts = COMPONENTS.split(title)
+        for required,names in clauses:
+            def named(part):
+                return not names.isdisjoint(re.findall(r"[a-z]+",part))
+            # Use the ingredient record first. A title with several unassigned strengths
+            # (e.g. two ingredient names followed by 500mg/325mg) is ambiguous.
+            candidates = [part for part in ingredients if named(part)]
+            if not candidates and len(title_parts)>1:
+                candidates = [part for part in title_parts if named(part)]
+            if candidates and not any(required == listed_strengths(part) for part in candidates):
+                return False
+        return True
+    return supports
 
 
 def find_rows(parts, limit, title_only=False, autocomplete=False):
@@ -69,12 +112,7 @@ def search_names(query, limit):
     if (len(parts) > 32 or any(c.isalpha() and not c.isascii() for c in query)
             or not any(p.isalpha() and len(p)>=2 and p not in {"mg","mcg","ml","iu"} for p in parts)):
         return {"matches": [], "similar": [], "name_only": []}
-    strength_pattern = r"(?<![\d.])(\d+(?:\.\d+)?)\s*(mcg|mg|ml|g|%)(?![a-z])(?:\s*/\s*(ml|l|g))?"
-    strengths = re.findall(strength_pattern,query.casefold())
-    def supports(row):
-        label=(row["name"]+" "+row["composition"]).casefold()
-        listed=re.findall(strength_pattern,label)
-        return all(strength in listed for strength in strengths)
+    supports = strength_filter(query.casefold())
     matches=find_rows(parts,limit,True)
     matches=[row for row in matches if supports(row)]
     if not matches:
@@ -145,12 +183,13 @@ router=APIRouter(prefix="/citizen-api")
 
 @router.get("/packs")
 def public_packs():
-    return {"as_of":AS_OF,"products":list(PACKS.values())}
+    from presentations import pack_size
+    return {"as_of":AS_OF,"products":[{**p,"units_per_pack":pack_size(p)} for p in PACKS.values()]}
 
 
 @router.get("/references")
 def references(q: str=Query(min_length=1,max_length=240),limit: int=Query(default=8,ge=1,le=50)):
-    return cached("references-"+AS_OF, f"{q.strip().casefold()}|{limit}", lambda: search_names(q,limit))
+    return cached("references-v2-"+AS_OF, f"{q.strip().casefold()}|{limit}", lambda: search_names(q,limit))
 
 
 @router.get("/directory/{pin}")

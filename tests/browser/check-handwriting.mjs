@@ -31,6 +31,32 @@ try {
       assert.equal(await page.locator("#basket [data-qty]").count(),0);
     }
     console.log(names.length + " published Indian crops reviewed through the browser; " + drafts + " returned draft text. No line entered the basket automatically.");
+    const finder=await browser.newPage({viewport:{width:390,height:844},serviceWorkers:"block"});
+    await finder.goto(base+"/");
+    await finder.getByRole("button",{name:"Read a prescription photo"}).click();
+    const dialog=finder.getByRole("dialog"), draft=dialog.locator("textarea");
+    let citizenDrafts=0;
+    for(const name of names){
+      await dialog.locator('input[type="file"]').setInputFiles(join(sourceDir,name));
+      const reading=finder.waitForResponse(r=>new URL(r.url()).pathname==="/api/read-label");
+      await dialog.getByRole("button",{name:"Read label"}).click();
+      const response=await reading;
+      assert.equal(new URL(response.url()).searchParams.get("cloud"),"false");
+      if(response.ok()){
+        await finder.waitForFunction(()=>document.querySelector("dialog textarea")?.value.trim().length>0);
+        citizenDrafts++;
+      }else{
+        assert.equal(response.status(),422,name);
+        await dialog.getByText(/No usable reading/).waitFor();
+        assert.equal(await draft.inputValue(),"");
+        assert.ok(await dialog.getByRole("button",{name:/Search reviewed medicines/}).isDisabled());
+      }
+      assert.ok(await draft.isEditable());
+      assert.ok(await dialog.isVisible());
+      assert.equal(await finder.evaluate(()=>sessionStorage.getItem("dg.plan")),null);
+    }
+    await finder.close();
+    console.log("Citizen finder: "+citizenDrafts+"/"+names.length+" actual handwriting crops produced editable drafts; all stayed in review.");
   }
   // A controlled transcript tests the review rules, independently of provider variability.
   await page.locator("#photo").setInputFiles("samples/synthetic-label-500mg.png");

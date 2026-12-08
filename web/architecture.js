@@ -3,7 +3,9 @@ let capabilities, schema;
 const t = (en, hi) => hindi ? hi : en;
 const sections = [
   ["Citizen session and stock", "नागरिक सत्र और स्टॉक", "/api/"],
+  ["Citizen search and accounts", "नागरिक खोज और खाते", "/citizen-api/"],
   ["Partner inventory and searches", "सहभागी दुकानों का स्टॉक और खोज", "/partner-api/"],
+  ["Server health", "सर्वर की स्थिति", "/healthz"],
 ];
 function render() {
   document.documentElement.lang = hindi ? "hi" : "en";
@@ -35,7 +37,7 @@ function render() {
     const list = document.createElement("ul");
     for (const [path, methods] of Object.entries(schema.paths)) {
       if (!path.startsWith(prefix)) continue;
-      for (const method of ["get","post"]) {
+      for (const method of ["get","post","put","patch","delete"]) {
         if (!methods[method]) continue;
         const item = document.createElement("li");
         item.textContent = method.toUpperCase() + " " + path;

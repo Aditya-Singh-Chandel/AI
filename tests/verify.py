@@ -1,5 +1,6 @@
 """Run the release checks against disposable local servers. Run from the repository root."""
 import argparse
+import importlib.util
 import json
 import os
 import re
@@ -43,16 +44,15 @@ def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true", help="compare with the live PIB catalogue")
     parser.add_argument("--cloud", action="store_true", help="also send the public PIB crop to Gemini")
-    parser.add_argument("--papers", type=Path, help="score the 13 published handwriting crops from three source PDFs")
+    parser.add_argument("--papers", type=Path, help="use three existing source PDFs instead of the default local paper cache")
     parser.add_argument("--cloud-handwriting", action="store_true",
-                        help="with --papers, also send the three published annotated crops to Gemini")
+                        help="also send the three published annotated strength crops to Gemini")
     parser.add_argument("--require-exact-handwriting", action="store_true",
                         help="fail if any scored crop misses an annotated field")
     args = parser.parse_args()
-    if args.require_exact_handwriting and not args.papers:
-        parser.error("--require-exact-handwriting requires --papers")
-    if args.cloud_handwriting and not args.papers:
-        parser.error("--cloud-handwriting requires --papers")
+    if importlib.util.find_spec("pymupdf") is None:
+        parser.error("Install the OCR test dependencies with python -m pip install -r tests/requirements.txt")
+    papers = args.papers.resolve() if args.papers else ROOT / ".local" / "handwriting-papers"
     with tempfile.TemporaryDirectory() as temp:
         env = {k: v for k, v in os.environ.items() if not k.startswith(("WA_", "DAWAGHAR_", "GEMINI_"))}
         env.update(PYTHON_DOTENV_DISABLED="1", PORT="0", DAWAGHAR_HOST="127.0.0.1",
@@ -64,7 +64,7 @@ def run():
         reports = []
         def score_handwriting(base, reader, *options):
             output = Path(temp) / (reader + ".json")
-            check(sys.executable, "handwriting_check.py", args.papers.resolve(), "--url", base,
+            check(sys.executable, "handwriting_check.py", papers, "--url", base,
                   "--output", output, *options)
             reports.append(json.loads(output.read_text(encoding="utf8")))
 
@@ -87,13 +87,15 @@ def run():
             print("Saved medicine survived a fresh server process.", flush=True)
             env["DAWAGHAR_URL"] = base
             check(python, "-m", "unittest", "discover", "-s", "tests/acceptance", "-v")
-            if args.papers:
-                crops = Path(temp) / "crops"
-                score_handwriting(base, "local", "--save-crops", crops)
-                env["DAWAGHAR_HANDWRITING_DIR"] = str(crops)
-            invitation = subprocess.check_output([python, "invite_partner.py"], env=env, cwd=ROOT, text=True)
-            env["DAWAGHAR_TEST_INVITE"] = invitation.strip().split("#")[-1]
-            check("node", "tests/browser/check-partner.mjs")
+            crops = Path(temp) / "crops"
+            fetch_options = [] if args.papers else ["--fetch-missing"]
+            score_handwriting(base, "local", "--save-crops", crops, *fetch_options)
+            score_handwriting(base, "local-enhanced", "--enhance")
+            env["DAWAGHAR_HANDWRITING_DIR"] = str(crops)
+            for suite in ("partner", "search-stock"):
+                invitation = subprocess.check_output([python, "invite_partner.py"], env=env, cwd=ROOT, text=True)
+                env["DAWAGHAR_TEST_INVITE"] = invitation.strip().split("#")[-1]
+                check("node", f"tests/browser/check-{suite}.mjs")
             del env["DAWAGHAR_TEST_INVITE"]
             for suite in ("handwriting", "presentation", "confidence", "offline", "layout"):
                 check("node", f"tests/browser/check-{suite}.mjs")
@@ -118,12 +120,14 @@ def run():
         else:
             print("Live PIB and Gemini checks omitted. Use --live or --cloud to run them.")
         for report in reports:
-            print(f"{report['reader']} exact annotated crops: {report['all_fields_matched']}/{report['scored_crops']}")
+            reader = report["reader"] + (" (contrast enhanced)" if report["enhanced"] else "")
+            print(f"{reader} handwriting: {report['drafts']}/{report['count']} drafts, "
+                  f"{report['all_fields_matched']}/{report['scored_crops']} exact annotated crops.")
+            for field, score in report["field_scores"].items():
+                print(f"  {field}: {score['matched']}/{score['scored']}")
         if args.require_exact_handwriting and any(
                 r["all_fields_matched"] != r["scored_crops"] for r in reports):
             raise SystemExit("Exact handwriting acceptance failed. See field scores above.")
-        if not args.papers:
-            print("Published handwriting corpus omitted. Use --papers to score it.")
 
 
 if __name__ == "__main__":

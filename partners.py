@@ -8,14 +8,15 @@ import secrets
 import time
 from contextlib import closing
 from decimal import Decimal, InvalidOperation
+from typing import Annotated
 
 from fastapi import APIRouter, Header, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 
 class Pharmacy(BaseModel):
-    name: str = Field(min_length=2, max_length=100)
-    address: str = Field(min_length=5, max_length=240)
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=100)]
+    address: Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=240)]
     pin: str = Field(pattern=r"^[1-9][0-9]{5}$")
     phone: str = Field(pattern=r"^\+91[6-9][0-9]{9}$")
     latitude: float = Field(ge=-90, le=90)
@@ -49,6 +50,10 @@ class Trip(BaseModel):
 
 def digest(token):
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+def discounted_price(price, discount):
+    return max(1, (price * (100 - discount) + 50) // 100)
 
 
 def setup(connect):
@@ -107,13 +112,17 @@ def partner_rows(connect, pin):
                            WHERE p.pin=? AND p.active=1 ORDER BY p.id""",(pin,)).fetchall()
 
 
+def required_packs(item, pack):
+    return item.units if getattr(item, "whole_packs", False) else math.ceil(item.units / pack)
+
+
 def price_shops(rows, items, now):
     products = [item.product for item in items]
     shops={}
     for row in rows:
         if row["product"] not in products or now-row["observed"]>=43200: continue
         index=products.index(row["product"])
-        packs=math.ceil(items[index].units/row["pack"])
+        packs=required_packs(items[index], row["pack"])
         if packs>row["packs"]: continue
         shop=shops.setdefault(row["id"],{"name":row["name"],"phone":row["phone"],"address":row["address"],
                                         "latitude":row["latitude"],"longitude":row["longitude"],"lines":{}})
@@ -169,7 +178,7 @@ def call_list(rows, items, now):
                 observed = row["observed"]
                 if now - observed >= (21600 if row["packs"] == 0 else 43200):
                     status = "stale"
-                elif row["packs"] * row["pack"] < item.units:
+                elif row["packs"] < required_packs(item, row["pack"]):
                     status = "insufficient"
                 else:
                     status = "confirmed"
@@ -227,7 +236,7 @@ def routes(connect, catalog):
 
     @router.get("/nearby")
     def nearby(product: int, units: int, pin: str, latitude: float | None=None, longitude: float | None=None):
-        if not (0<=product<len(catalog) and 1<=units<=999 and len(pin)==6 and pin.isascii() and pin.isdigit()):
+        if not (0<=product<len(catalog) and 1<=units<=999 and len(pin)==6 and pin.isascii() and pin.isdigit() and pin[0]!="0"):
             raise HTTPException(422,"Check the PIN, medicine and quantity")
         if ((latitude is None)!=(longitude is None) or
                 latitude is not None and not (-90<=latitude<=90 and -180<=longitude<=180)):

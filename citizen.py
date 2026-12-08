@@ -11,7 +11,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Cookie, Header, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
-from partners import account
+from partners import account, discounted_price
 from references import PACKS, reference_by_id
 
 SNAPSHOT = json.loads((Path(__file__).parent / "web" / "pmbjp.json").read_text(encoding="utf-8"))
@@ -177,7 +177,9 @@ def routes(connect):
                 raise HTTPException(409, "Reopen your published listing")
             if body.code in PACKS or body.reference and body.reference.startswith("in:"):
                 validate_price(body.code or body.reference,body.price,observation=True)
-            db.execute("INSERT OR REPLACE INTO catalogue_stock(shop,code,packs,price,observed) VALUES(?,?,?,?,?)",
+            db.execute("""INSERT INTO catalogue_stock(shop,code,packs,price,observed) VALUES(?,?,?,?,?)
+                          ON CONFLICT(shop,code) DO UPDATE SET
+                          packs=excluded.packs, price=excluded.price, observed=excluded.observed""",
                        (shop["id"],body.code or body.reference,body.packs,body.price,time.time()))
             db.execute("UPDATE partners SET revision=revision+1 WHERE id=?", (shop["id"],))
         mrp=PACKS.get(body.code,{}).get("mrp")
@@ -202,7 +204,7 @@ def routes(connect):
             packs = row.get("packs")
             observed = row.get("observed")
             fresh = observed and time.time()-observed < (43200 if packs else 21600)
-            price = max(1,(row["price"]*(100-shop["discount"])+50)//100) if fresh and packs else None
+            price = discounted_price(row["price"],shop["discount"]) if fresh and packs else None
             shop.update(observed=observed,price=price,packs=packs,above_published_mrp=bool(price and code in PACKS and price>PACKS[code]["mrp"]),
                         status=("available" if packs else "sold_out") if fresh else "unconfirmed")
         return sorted(shops,key=lambda s:(s["status"]!="available",s["price"] or 0,s["km"] or 0,s["name"]))

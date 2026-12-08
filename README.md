@@ -51,9 +51,12 @@ Read [AGENTS.md](AGENTS.md) before making changes. Edit React in `frontend/` and
 ```powershell
 npm.cmd ci
 npx.cmd playwright-core install chromium
+.\.pilot\Scripts\python.exe -m pip install -r tests/requirements.txt
 .\.pilot\Scripts\python.exe tests/verify.py
 .\.pilot\Scripts\python.exe tests/verify_deployment.py
 ```
+
+The full verifier tests two printed labels and 13 published handwritten prescription regions. On the first run it downloads the three checksum-verified source PDFs into the local `.local/handwriting-papers/` cache. Use `--papers PATH_TO_PDFS` for an existing offline copy. Handwriting results include separate name, strength and dosage-form scores.
 
 | Purpose | Reference |
 |---|---|

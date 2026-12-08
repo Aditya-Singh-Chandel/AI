@@ -3,7 +3,7 @@ let hindi=localStorage.lang==="hi",report=null,version=0;
 const t=(en,hi)=>hindi?hi:en;
 const visible=()=>report.rows.filter(r=>!$("kind").value||r.facility_type===$("kind").value);
 function facilityName(value){
-  return ({"Private":t("Private","निजी दुकान"),"Jan Aushadhi":t("Jan Aushadhi","जन औषधि"),"PHC":t("PHC","प्राथमिक स्वास्थ्य केंद्र")})[value] || value;
+  return Array.from($("kind").options).find(option=>option.value===value)?.textContent||value;
 }
 function followUp(rows){
   const box=$("followUp");

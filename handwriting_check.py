@@ -8,7 +8,10 @@ import hashlib
 import io
 import json
 import re
+import shutil
+import tempfile
 import unicodedata
+import urllib.request
 from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
@@ -33,6 +36,27 @@ REGIONS = [
 ]
 REFERENCE = Path(__file__).parent / "benchmarks" / "handwriting-reference.json"
 CLOUD_CASES = {"Trichy-51", "Trichy-55", "Trichy-70"}
+
+
+def fetch_missing_papers(folder):
+    folder.mkdir(parents=True, exist_ok=True)
+    urls = json.loads(REFERENCE.read_text(encoding="utf8"))["sources"]
+    for name, digest in SOURCES.items():
+        target = folder / name
+        if target.exists():
+            continue  # source_crops verifies cached and explicitly supplied editions before extraction.
+        request = urllib.request.Request(urls[name], headers={"User-Agent":"DawaGhar local verification"})
+        with tempfile.NamedTemporaryFile(dir=folder, suffix=".part", delete=False) as output:
+            temporary = Path(output.name)
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response, temporary.open("wb") as stream:
+                shutil.copyfileobj(response, stream)
+            with temporary.open("rb") as stream:
+                if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
+                    raise ValueError(f"Unexpected edition of {name}. Supply the pinned PDF with --papers.")
+            temporary.replace(target)
+        finally:
+            temporary.unlink(missing_ok=True)
 
 
 def source_crops(folder):
@@ -89,6 +113,7 @@ def score_draft(draft, case):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("papers", type=Path)
+    parser.add_argument("--fetch-missing", action="store_true", help="Cache missing checksum-verified public PDFs")
     parser.add_argument("--url", default="http://127.0.0.1:8766")
     parser.add_argument("--enhance", action="store_true")
     parser.add_argument("--output", type=Path, help="Save the machine-readable run report")
@@ -96,6 +121,8 @@ def main():
                         help="Send only the three published Trichy strength crops to the configured Gemini reader")
     parser.add_argument("--save-crops", type=Path, help="Write the medication-region images locally for browser trials")
     args = parser.parse_args()
+    if args.fetch_missing:
+        fetch_missing_papers(args.papers)
     reference = json.loads(REFERENCE.read_text(encoding="utf8"))
     cases = reference["cases"]
     if args.save_crops:
@@ -127,10 +154,15 @@ def main():
     if seen != set(cases):
         raise ValueError(f"Missing benchmark crops: {sorted(set(cases) - seen)}")
     scored = [row for row in results if "fields" in row]
+    field_scores = {}
+    for field in ("name", "strength", "form"):
+        values = [row["fields"][field] for row in scored if field in row["fields"]]
+        field_scores[field] = {"matched":values.count("reference present"), "scored":len(values)}
     report = json.dumps({"reference_version": reference["version"], "reference_sha256": hashlib.sha256(REFERENCE.read_bytes()).hexdigest(),
                          "tested_at": datetime.now(timezone.utc).isoformat(),
                          "reader": "Gemini" if args.cloud_anchors else "Local OCR", "enhanced": args.enhance,
                          "count": len(results), "scored_crops": len(scored),
+                         "drafts":sum(row["reader_returned_text"] for row in results), "field_scores":field_scores,
                          "all_fields_matched": sum(row["all_reference_fields_on_one_line"] for row in scored),
                          "results": results}, indent=2)
     if args.output:

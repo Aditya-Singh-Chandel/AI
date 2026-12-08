@@ -28,7 +28,7 @@ def product(key):
 
 def pack_size(p):
     label = p.get("pack", "").lower().strip()
-    count = re.fullmatch(r"(\d+)\s*['’]s", label) or re.fullmatch(
+    count = re.fullmatch(r"(\d+)\s*['’]s(?:\s+(?:in\s+(?:a\s+)?)?(?:bottle|container|mono[ -]?(?:pack|carton)))?", label) or re.fullmatch(
         r"(?:strip|bottle|box) of (\d+) (?:tablets?|capsules?)", label)
     return int(count[1]) if count else None
 

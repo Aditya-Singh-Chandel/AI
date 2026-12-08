@@ -5,8 +5,9 @@ import { Account } from "./account";
 import { Programmes,DirectoryPage } from "./programmes";
 import { Alternatives,ShareCrop,Schedule } from "./reading";
 import { Voice,Speak } from "./voice";
-import { identity,post,readPlan,savePlan,splitSearch,stripDirections } from "./common";
+import { identity,medicineKey,post,readPlan,savePlan,splitSearch,stripDirections,visitKey,visitMedicines } from "./common";
 import { KendraDirectory } from "./directory";
+import { normalizePackText, packMatcher, packWords } from "./pack-search";
 
 type Product = {code: string | null; name: string; pack?: string; reference?:string; maker?:string; composition?:string; mrp?:number; retired?:boolean};
 type References = {matches:Product[]; similar:Product[]; name_only:Product[]};
@@ -21,35 +22,9 @@ function searchableLine(s:string){
 }
 type Shop = {above_published_mrp?:boolean;km?:number|null;name: string; address: string; phone: string | null; sample?: boolean; price: number | null; observed: number | null; status: "available" | "sold_out" | "unconfirmed"};
 type T = (en: string, hi: string) => string;
-const listKey = "dawaghar.visitMedicines";
-function medicineKey(p:Product){
-  return p.reference ?? (p.code ? "pack:"+p.code : "name:"+p.name.trim().toLowerCase());
-}
-function visitMedicines():Product[]{
-  try{
-    const stored=JSON.parse(sessionStorage.getItem(listKey)??"[]");
-    return Array.isArray(stored)?stored.filter(p=>p && typeof p.name==="string" && (p.code===null||typeof p.code==="string")):[];
-  }catch{return [];}
-}
-const aliases: Record<string,string> = {
-  "पैरासिटामोल":"paracetamol", "पैरासिटामॉल":"paracetamol", "पेरासिटामोल":"paracetamol",
-  "सेटिरिज़िन":"cetirizine", "मेटफॉर्मिन":"metformin", "एम्लोडिपिन":"amlodipine", "एटोरवास्टेटिन":"atorvastatin",
-  "आइबुप्रोफेन":"ibuprofen", "अमोक्सिसिलिन":"amoxicillin", "पैंटोप्राज़ोल":"pantoprazole", "टैबलेट":"tablet", "गोली":"tablet",
-  "मिलीग्राम":"mg", "एसआर":"sr", "कैप्सूल":"capsule", "सिरप":"syrup"
-};
+type Profile={username:string|null;medicines:Product[]};
 function lookupQuery(line:string) {
-  return stripDirections(searchableLine(line)).replace(/[०-९]/g,c=>String(c.charCodeAt(0)-0x966))
-    .replace(/मि[.\s]*ग्रा\.?/g,"mg")
-    .replace(/[\p{L}\p{M}]+/gu,w=>{
-      const alias=aliases[w.normalize("NFC")];
-      return typeof alias==="string"?alias:w;
-    });
-}
-function words(value: string) {
-  let normalized=value.normalize("NFC").toLowerCase().replace(/[०-९]/g,c=>String(c.charCodeAt(0)-0x966))
-    .replace(/मि[.\s]*ग्रा\.?/g,"mg").replace(/cetrizine/g,"cetirizine").replace(/(\d)([a-z])/g,"$1 $2");
-  for(const [hi,en] of Object.entries(aliases)) normalized=normalized.split(hi.normalize("NFC")).join(en);
-  return normalized.match(/\d+(?:\.\d+)?|[\p{L}\p{M}]+/gu) ?? [];
+  return normalizePackText(stripDirections(searchableLine(line)));
 }
 class ApiError extends Error {constructor(public status: number){super("Request failed");}}
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
@@ -155,12 +130,13 @@ function Finder(){
   const [products,setProducts]=useState<Product[]>([]),[loadError,setLoadError]=useState(false);
   const [query,setQuery]=useState(""), [limit,setLimit]=useState(8), [selected,setSelected]=useState<Product|null>(null);
   const [medicines,setMedicines]=useState<Product[]>(visitMedicines);
-  const [accountName,setAccountName]=useState<string|null>(null);
-  useEffect(()=>{api<{username:string|null}>("/citizen-api/me").then(r=>setAccountName(r.username)).catch(()=>{});},[]);
+  const [account,setAccount]=useState<Profile|null>(null);
+  const accountName=account?.username;
+  useEffect(()=>{api<Profile>("/citizen-api/me").then(setAccount).catch(()=>{});},[]);
   const [modal,setModal]=useState<"list"|"photo"|null>(null);
   const search=useRef<HTMLInputElement>(null);
   useEffect(()=>{
-    try{sessionStorage.setItem(listKey,JSON.stringify(medicines));}catch{ /* Keep the list in memory when storage is unavailable. */ }
+    try{sessionStorage.setItem(visitKey,JSON.stringify(medicines));}catch{ /* Keep the list in memory when storage is unavailable. */ }
   },[medicines]);
   useEffect(()=>{
     api<{products:Product[]}>("/citizen-api/packs").then(x=>setProducts(x.products)).catch(()=>setLoadError(true));
@@ -207,18 +183,14 @@ function Finder(){
     return t("Ask a pharmacist","फ़ार्मासिस्ट से पूछें");
   }
   const askLines=rxLines.length&&activeLine>=0?rxLines:selected?[selected.name]:[];
-  const index=useMemo(()=>[...medicines.filter(p=>!p.code&&!p.reference),...products].map(p=>({p,terms:words(p.name)})),[products,medicines]);
+  const index=useMemo(()=>[...medicines.filter(p=>!p.code&&!p.reference),...products],[products,medicines]);
   const hits=useMemo(()=>{
-    const terms=words(normalized);
-    if(!terms.length)return [];
-    const numbersOnly=!terms.some(w=>/\p{L}/u.test(w));
-    const strengths=(s:string)=>Array.from(s.toLowerCase().matchAll(/(\d+(?:\.\d+)?)\s*(mg|mcg|ml|g|%)(?![a-z])(?:\s*\/\s*(ml|l|g))?/g),m=>[m[1],m[2],m[3]].join("|"));
-    const required=strengths(normalized);
-    return index.filter(({p,terms:fields})=>p.code===query.trim()||(!numbersOnly&&terms.every(w=>fields.some(field=>/^\d/.test(w)?field===w:field.startsWith(w)))&&required.every(unit=>strengths(p.name).includes(unit))))
-      .sort((a,b)=>Number(b.p.code===query.trim())-Number(a.p.code===query.trim())||a.terms.length-b.terms.length).map(r=>r.p);
-  },[index,normalized,query]);
+    if(!normalized)return [];
+    return index.filter(packMatcher(normalized))
+      .sort((a,b)=>packWords(a.name).length-packWords(b.name).length);
+  },[index,normalized]);
   const [matchNote,setMatchNote]=useState<"strength"|"spelling"|null>(null);
-  const choose=(p:Product,note:"strength"|"spelling"|null=null)=>{setMatchNote(note);setSelected(p);};
+  const choose=(p:Product,note:"strength"|"spelling"|null=null)=>{setMatchNote(note);setSaveMessage("");setSelected(p);};
   const update=(s:string)=>{setSelected(null);setQuery(s);setLimit(8);};
   function openLines(items:string[],ratings:Reading[]=[]){
     setReadings(items.map(line=>ratings.find(r=>r.text===line&&r.confidence==="low")?.confidence??ratings.find(r=>r.text===line)?.confidence));
@@ -228,7 +200,7 @@ function Finder(){
     return rows.map(p=><button className="medicineRow" key={p.reference} onClick={()=>choose(p,note)}><span><strong>{p.name}</strong>
       <small>{p.composition||t("US RxTerms reference","अमेरिकी RxTerms संदर्भ")}{p.pack?" · "+p.pack:""}</small></span><span aria-hidden="true">→</span></button>);
   }
-  const saved=selected && medicines.some(p=>medicineKey(p)===medicineKey(selected));
+  const saved=selected && (account?.username?account.medicines:medicines).some(p=>medicineKey(p)===medicineKey(selected));
   const rating=readings[activeLine];
   const lookupSucceeded=lookupReady&&(!!reviewed||!refs?.failed);
   const exactPack=hits.some(p=>p.code&&(p.code===query.trim()||p.name.toLowerCase()===normalized.toLowerCase()));
@@ -250,14 +222,21 @@ function Finder(){
   const [saveMessage,setSaveMessage]=useState("");
   async function saveSelected(p:Product){
     try{
-      if(accountName){await post("/citizen-api/medicines",p);setSaveMessage(t("Saved to your account.","आपके खाते में सहेजा गया।"));return;}
+      if(accountName){setAccount(await post<Profile>("/citizen-api/medicines",p));setSaveMessage(t("Saved to your account.","आपके खाते में सहेजा गया।"));return;}
       const next=medicines.some(m=>medicineKey(p)===medicineKey(m))?medicines:[...medicines,p];
-      try{sessionStorage.setItem(listKey,JSON.stringify(next));}catch{ /* Keep it in memory if storage is disabled. */ }
+      try{sessionStorage.setItem(visitKey,JSON.stringify(next));}catch{ /* Keep it in memory if storage is disabled. */ }
       setMedicines(next);
     }catch{setSaveMessage(t("Could not save. Please retry.","सहेजा नहीं गया। फिर प्रयास करें।"));}
   }
   function plan(p?:Product){
-    if(rxLines.length){savePlan(rxLines.map((text,i)=>({text,...(p&&activeLine===i?{product:p}:{})})));}
+    if(rxLines.length&&(!p||activeLine>=0)){
+      const prior=readPlan();
+      savePlan(rxLines.map((text,i)=>{
+        const line=prior[i]?.text===text?prior[i]:{text};
+        if(!p||activeLine!==i||line.product&&identity(line.product)===identity(p))return line;
+        return {text,product:p};
+      }));
+    }
     else if(p){const prior=readPlan().filter(l=>l.text.trim());if(!prior.some(l=>l.product&&identity(l.product)===identity(p)))prior.push({text:p.name,product:p});savePlan(prior);}
     location.assign("/plan");
   }

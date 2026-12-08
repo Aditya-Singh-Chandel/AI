@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { KendraDirectory } from "./directory";
+import { packMatcher } from "./pack-search";
 
 type Pack={code:string;name:string;pack:string;mrp:number};
 type Line={pack:Pack;needed:string;provided:string};
@@ -17,11 +18,7 @@ export function PackBudget({t}:{t:(en:string,hi:string)=>string}){
       .then(data=>{if(active)setProducts(data.products);}).catch(()=>{if(active)setFailed(true);});
     return ()=>{active=false;};
   },[open,products.length]);
-  const tokens=query.toLowerCase().match(/[a-z]+|\d+(?:\.\d+)?/g)??[];
-  const choices=tokens.length?products.filter(p=>{
-    const words=(p.name+" "+p.code).toLowerCase().match(/[a-z]+|\d+(?:\.\d+)?/g)??[];
-    return tokens.every(term=>words.some(w=>/^\d/.test(term)?w===term:w.startsWith(term)));
-  }).slice(0,8):[];
+  const choices=query.trim()?products.filter(packMatcher(query)).slice(0,8):[];
   function update(code:string,field:"needed"|"provided",value:string){
     setLines(lines.map(l=>l.pack.code===code?{...l,[field]:value}:l));
   }

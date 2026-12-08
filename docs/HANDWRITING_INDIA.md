@@ -36,7 +36,7 @@ The benchmark compares the exact numeric value and unit, accepts equivalent deci
 
 ## Reproduce the evidence
 
-Use a Python environment with PyMuPDF, Pillow and httpx for the benchmark only. The app’s existing pilot environment and Docker image do not require PyMuPDF. Save the three linked PDFs above under the exact names `trichy.pdf`, `latur.pdf` and `odisha-cag.pdf` in the ignored `.local/handwriting-papers/` directory. The checker compares their SHA-256 hashes before using fixed crop locations. It submits each image directly to the same OCR route the UI uses.
+Install the dependencies in `tests/requirements.txt` for release verification. Running `python tests/verify.py` tests the printed controls and fetches any missing published PDFs into the ignored `.local/handwriting-papers/` directory. To prepare an offline copy, use the filenames `trichy.pdf`, `latur.pdf` and `odisha-cag.pdf`. The checker compares their SHA-256 hashes before using fixed crop locations. It submits the medicine regions to the local OCR route in the original and contrast-enhanced modes. Both the citizen finder and the rehearsal scanner exercise the review step with these crops.
 
 ```powershell
 # From the repo root, with the app running on the normal port.

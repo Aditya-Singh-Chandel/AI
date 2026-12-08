@@ -11,7 +11,7 @@ from decimal import Decimal, InvalidOperation
 from fastapi import APIRouter, Header, HTTPException, Query, Request
 from pydantic import BaseModel, Field, model_validator
 
-from partners import account
+from partners import discounted_price
 from presentations import alternatives, pack_size, product, signature, strict_brand_peers
 from references import AS_OF, CENTRES, DISTRICTS, PACKS, PINS, distance
 from infrastructure import cached
@@ -158,7 +158,7 @@ def evidence(item, key, p, shop, row, now):
         return result
     size = row["pack"] or pack_size(p)
     needed = item.units if item.whole_packs else (math.ceil(item.units/size) if size else None)
-    price = max(1,(row["price"]*(100-shop["discount"])+50)//100)
+    price = discounted_price(row["price"],shop["discount"])
     age = max(0,int(now-row["observed"]))
     if age >= (43200 if row["packs"] else 21600):
         status = "stale"
