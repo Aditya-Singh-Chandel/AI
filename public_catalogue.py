@@ -178,7 +178,7 @@ def publish_vectors(db, schema):
 def import_public(enable_trigram=False, enable_pgvector=False):
     import psycopg
     from citizen_workflow import GUIDES,guide_embedding
-    from references import INDEX,PACKS,record
+    from references import PACKS, index_cursor, record
     from storage import postgres_url
     if not postgres_url():
         raise ValueError("Set DAWAGHAR_DATABASE_URL")
@@ -196,9 +196,10 @@ def import_public(enable_trigram=False, enable_pgvector=False):
             with db.cursor().copy("COPY dawaghar_public.products FROM STDIN") as dst:
                 for code,p in PACKS.items():
                     dst.write_row((EDITION,code,"pack",p["name"],formulation(p),True,Jsonb(p)))
-                for row in INDEX.execute("SELECT * FROM drug WHERE ref LIKE 'in:%'"):
-                    p=record(row)
-                    dst.write_row((EDITION,p["reference"],"brand",p["name"],formulation(p),bool(p.get("composition_source")),Jsonb(p)))
+                with index_cursor("SELECT * FROM drug WHERE ref LIKE 'in:%'") as rows:
+                    for row in rows:
+                        p=record(row)
+                        dst.write_row((EDITION,p["reference"],"brand",p["name"],formulation(p),bool(p.get("composition_source")),Jsonb(p)))
             with db.cursor().copy("COPY dawaghar_public.essential FROM STDIN") as dst:
                 for row in json.loads((Path(__file__).parent/"web/up-edl.json").read_text(encoding="utf8")):
                     dst.write_row((EDITION,row["row"],Jsonb(row)))

@@ -23,7 +23,7 @@ function prescriptionLines(text:string){
 }
 function searchableLine(s:string){
   return s.replace(/^\s*(?:[-*•]|\d+[.)]\s+)\s*/,"").replace(/^(?:g|tab|cap|inj)\.\s*/i,"")
-    .replace(/\s+qty\.?\s*[:=]?\s*\d+\s*$/i,"").trim();
+    .replace(/\s+qty\.?\s*[:=]?\s*\p{Nd}+(?:\s*[\p{L}\p{M}]+)?\s*$/iu,"").trim();
 }
 type Shop = {id:number;pin:string;above_published_mrp?:boolean;km?:number|null;name: string; address: string; phone: string | null; sample?: boolean; price: number | null; observed: number | null; status: "available" | "sold_out" | "declined" | "unconfirmed"};
 type T = (en: string, hi: string) => string;
@@ -372,7 +372,7 @@ function Finder(){
     {selected ? <section className="finderPanel" aria-label={t("Selected medicine","चुनी दवा")}><button className="textBtn" onClick={()=>{setSelected(null);search.current?.focus();}}>{t("← Back to search","← खोज पर वापस जाएँ")}</button>
       <h2>{selected.name}</h2><p>{selected.code?t("Jan Aushadhi catalogue","जन औषधि सूची")+" · #"+selected.code+(selected.pack?" · "+selected.pack:""):selected.reference?(selected.reference.startsWith("in:")?t("India brand index · 2022","भारत ब्रांड सूची · 2022"):t("US RxTerms","अमेरिकी RxTerms")):t("Name entered by you. Verify the exact pack with a pharmacist.","आपका दर्ज किया नाम। सही पैक की पुष्टि फार्मासिस्ट से करें।")}</p>
       {matchNote&&<p className="emptyNotice">{matchNote==="strength"?t("Only the name matched. Ask the pharmacist to verify the strength and form against your original.","केवल नाम मिला है। मूल पर्चे से शक्ति और रूप की पुष्टि फार्मासिस्ट से कराएँ।"):t("This listing has a similar spelling. Verify the name on your original before purchase.","इसकी वर्तनी मिलती-जुलती है। खरीदने से पहले मूल पर नाम जाँचें।")}</p>}
-      {selected.mrp!==undefined&&<p><strong>₹{(selected.mrp/100).toLocaleString("en-IN")} / {selected.pack}</strong> · <a href="https://www.pmbi.co.in/ProductList.aspx" target="_blank" rel="noreferrer">{t("Published PMBI MRP","पीएमबीआई प्रकाशित एमआरपी")}</a> · 08 Dec 2026</p>}
+      {selected.code&&selected.mrp!==undefined&&(selected.mrp===null||selected.mrp===0?<p>{t("PMBI price pending. Ask the pharmacy for its pack price.","पीएमबीआई एमआरपी लंबित है। दुकान से पैक की कीमत पूछें।")}</p>:<p><strong>₹{(selected.mrp/100).toLocaleString("en-IN")} / {selected.pack}</strong> · <a href="https://www.pmbi.co.in/ProductList.aspx" target="_blank" rel="noreferrer">{t("Published PMBI MRP","पीएमबीआई प्रकाशित एमआरपी")}</a> · 08 Dec 2026</p>)}
       {selected.reference&&<><p>{[selected.composition,selected.pack,selected.maker].filter(Boolean).join(" · ")}</p>
         {selected.retired&&<p>{t("Marked discontinued in the source listing.","स्रोत की सूची में बंद बताया गया है।")}</p>}
         <a href={selected.composition_source||(selected.reference.startsWith("in:")?"https://www.kaggle.com/datasets/shudhanshusingh/az-medicine-dataset-of-india":"https://mor.nlm.nih.gov/RxNav/search?searchBy=RXCUI&searchTerm="+selected.reference.slice(3))} target="_blank" rel="noreferrer">{t("View source","स्रोत देखें")} ↗</a></>}

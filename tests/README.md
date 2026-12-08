@@ -45,6 +45,42 @@ The local verifier starts its own servers on OS-assigned ports, creates disposab
 
 Hardware microphone capture, audible Hindi output, live WhatsApp delivery to the consenting handset, a real pharmacy's stock and pickup, and the production host's HTTPS and backup restore need field acceptance. The automated checks exercise the application behavior around those boundaries. [Pilot checklist](../docs/PILOT_CHECKLIST.md)
 
+## Verification record, 9 December 2026
+
+The audit used Git revision `55fb3e2` as its baseline and disposable databases for all write tests. The file scan read all 244 tracked files, parsed the source and data formats, decoded the images and rehearsal video, and checked both slide decks. The historical medicine index passed SQLite and full-text integrity checks on 275,373 records. All 2,453 public pack codes and 4,585 centre IDs were unique. The clinical guide's 620-term embedding model reproduced to its published precision.
+
+An independent checkout used 70 byte-verified original release, test and benchmark files against the final application. Its 95 Python tests, five live HTTP tests, 144 reference quotes, 15 scale cases, and 120 English and Hindi layout checks passed. The expanded release run with `--live --cloud` passed all 113 Python tests, seven HTTP tests, the quote and scale cases, browser journeys and 120 layout checks. The optional live PIB browser test originally timed out after following the partner page's link to the new finder. It now checks that finder and opens the existing public catalogue at `/?public=1` for the original Hindi search, CHC selector and scanned source assertions. All eight live checks passed with Gemini enabled.
+
+The added tests cover simultaneous searches, a first basket after startup, all public pack prices, English and Hindi decimal strengths, liquid quantities, combination medicines, pharmacy distance boundaries, retired stock, free public supply, refill unit changes, review retries, and image deletion after a lost storage acknowledgement. A separate calculation checks purchase allocations and return-trip visit orders for 12 fare and location scenarios. The browser exercises the same review and pharmacy forms a visitor uses.
+
+The reference refresh tests exercise the 2,000-row publication threshold, preservation of an existing snapshot after a short download, verification of both Whisper model hash formats and recovery from incomplete or interrupted model downloads.
+
+All 113 Python tests passed under coverage measurement. That process executed 3,293 of 4,164 tracked Python statements (79.1%) and 896 of 1,328 branches (67.5%). The denominator includes the production modules and command-line utilities. Browser, Android, child server and Docker runs have separate results. The strict handwriting checks exited with failure on both Windows and Gemini.
+
+| OCR input | Editable drafts | Correct name | Correct strength and unit | Correct form | All annotated fields on one line |
+|---|---:|---:|---:|---:|---:|
+| Printed controls, Windows, Linux Tesseract and Gemini (each) | 2/2 | 2/2 | 2/2 | 2/2 | 2/2 |
+| Published handwriting, Windows (original or enhanced) | 0/13 | 0/3 | 0/4 | 0/3 | 0/5 |
+| Published handwriting, Linux Tesseract with enhancement | 1/13 | 0/3 | 0/4 | 0/3 | 0/5 |
+| Published handwriting, Gemini | 9/13 | 2/3 | 1/4 | 1/3 | 1/5 |
+| Published handwriting, Android offline reader | 0/13 | 0/3 | 0/4 | 0/3 | 0/5 |
+
+Five of the 13 published excerpts contain independently annotated fields. The Windows browser kept all 13 in review, with zero automatic basket additions. An initial Gemini run encountered HTTP 503 on a handwriting crop. The subsequent run received a result for all 13. Its two-line synthetic prescription matched both medicines, strengths and forms. Its synthetic shelf card matched the medicine, pack size, count and price, and the inventory stayed unpublished. These results are measurements on this corpus. [Source editions and annotations](../docs/HANDWRITING_INDIA.md)
+
+For the original and expanded local checks, run `python tests/verify.py`. Add `--live --require-exact-handwriting` to include the public PIB check and enforce exact handwriting. The separate live Gemini suite reads the two printed controls and three published anchors by default. The following command explicitly sends all 13 published medication regions to the configured reader, tests the citizen and pharmacy flows, and enforces the exact-field criterion.
+
+```powershell
+.\.pilot\Scripts\python.exe tests/verify_gemini_ocr.py --papers .local/handwriting-papers --all-published --require-exact-handwriting
+```
+
+The independent service commands were `python tests/verify_citizen.py`, `python tests/verify_deployment.py`, `python tests/verify_routing.py`, `python tests/verify_postgres.py`, `python tests/verify_docker_database.py`, and `python tests/verify_reference_storage.py` both with and without `--spatial`. They passed the citizen and pharmacy journeys, Linux container replacement, OSRM one-way routing, two-server PostgreSQL persistence and concurrent edits, migration and restore checks, and catalogue re-imports with pgvector and PostGIS. The Docker migration used version 16 client utilities.
+
+The evaluation-signed Android APK passed 11 native catalogue checks and four Android 11 emulator journeys. These exercised the bilingual guide, saved records across a restart, an offline basket with a pending price, a connected two-shop basket, and the photo picker with local and Gemini OCR. Both readers returned the expected printed medicine, strength and form through the device UI. With Wi-Fi and mobile data off, the on-device reader also recovered both names, strengths and forms on an English synthetic prescription and the name and strength with unit on a Hindi control. All three candidates started unchecked. The on-device reader evaluated all 13 published crops. [Android test commands](android/README.md)
+
+The Android artifact tested above has SHA-256 `1da7822d1fb39f5a67f634c8bd17a6a8e6b3c21507136d7ca648fdf7365d8979`. Its evaluation certificate differs from the certificate on the public download. It requires a fresh installation.
+
+The voice verifier sends two fixed, synthetic 16 kHz WAV files through the real Whisper HTTP endpoint. The English recording says “Please find vitamin C tablets, five hundred milligrams.” The Hindi recording says “मुझे विटामिन सी की पाँच सौ मिलीग्राम की गोली चाहिए।” They were generated with the Windows David and Hemant voices. Both models returned editable transcripts. Whisper small matched all three English fields and only the tablet form in Hindi, so its strict field check failed. Whisper large-v3-turbo matched the medicine name, strength with unit and tablet form in both recordings. Both models returned the expected errors for silence at 20 seconds and a recording one sample over that limit. To reproduce, install `requirements-voice.txt`, prepare the pinned models with `python tools/prepare_whisper.py --model small` and `python tools/prepare_whisper.py --model turbo`, then run `python tests/verify_voice.py --model .local/whisper-small --require-exact-fields` and repeat with `.local/whisper-turbo`.
+
 ## Verification record, 8 December 2026
 
 ### Follow-up audit and real-prescription results

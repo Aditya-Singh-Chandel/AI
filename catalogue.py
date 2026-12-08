@@ -88,12 +88,12 @@ def setup(db):
 
 def validate_price(key, price, count=None, observation=False):
     entry = product(key)
-    if not entry:
-        raise HTTPException(422, "Unknown catalogue identifier")
+    if not entry or entry.get("retired"):
+        raise HTTPException(422, "Unknown or discontinued catalogue identifier")
     expected = pack_size(entry)
     if count and expected and count != expected:
         raise HTTPException(422, f"Pack size conflicts with the catalogue for {key}")
-    if key in PACKS and price > entry["mrp"] and (not observation or price >= 10*entry["mrp"]):
+    if entry.get("mrp") is not None and price > entry["mrp"] and (not observation or price >= 10*entry["mrp"]):
         raise HTTPException(422, f"Check the decimal and pack size for {key}. Published MRP ₹{entry['mrp']/100:.2f}")
     return expected
 
@@ -138,9 +138,10 @@ def area_shops(db, pin, origin):
     shops=[]
     for row in rows:
         point = [row["latitude"],row["longitude"]]
-        km = round(distance(origin,point),2) if origin else None
+        km = distance(origin,point) if origin else None
         if row["pin"]==pin or km is not None and km<=25:
-            shops.append({**{k:row[k] for k in ("id","name","phone","address","pin","discount","facility_kind","revision")}, "point":point,"km":km})
+            shops.append({**{k:row[k] for k in ("id","name","phone","address","pin","discount","facility_kind","revision")},
+                          "point":point,"km":round(km,2) if km is not None else None})
     return sorted(shops,key=lambda s:(s["km"] is None,s["km"] or 0,s["id"]))
 
 

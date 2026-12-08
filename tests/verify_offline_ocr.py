@@ -1,8 +1,10 @@
 """Run real on-phone OCR on the disposable Android emulator with Wi-Fi and mobile data disabled."""
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import uuid
 import zipfile
@@ -26,15 +28,17 @@ def verify_assets(apk):
                         raise ValueError(f"Invalid {abi} {library} library")
 
 
-def verify(apk, container, serial):
+def verify(apk, container, serial, papers=None):
+    sys.path.insert(0, str(ROOT))
+    from handwriting_check import REFERENCE, fetch_missing_papers, score_draft, source_crops
     verify_assets(apk)
     if not serial.startswith("emulator-"):
         raise ValueError("Choose a disposable emulator")
     adb = ["docker", "exec", container, "adb", "-s", serial]
 
-    def run(*arguments, capture=False):
+    def run(*arguments, capture=False, timeout=600):
         result = subprocess.run(arguments, check=True, capture_output=capture, text=True,
-                                encoding="utf-8", errors="replace", timeout=600)
+                                encoding="utf-8", errors="replace", timeout=timeout)
         return (result.stdout or "").strip()
 
     if run(*adb, "shell", "getprop", "ro.kernel.qemu", capture=True) != "1":
@@ -43,6 +47,13 @@ def verify(apk, container, serial):
     data = run(*adb, "shell", "settings", "get", "global", "mobile_data", capture=True) == "1"
     remote = f"/tmp/dg-ocr-{uuid.uuid4().hex}.apk"
     with tempfile.TemporaryDirectory() as tmp:
+        if papers is None:
+            papers = ROOT / ".local/handwriting-papers"
+            fetch_missing_papers(papers)
+        crops = Path(tmp) / "crops"
+        crops.mkdir()
+        for label, image in source_crops(papers):
+            (crops / (label + ".png")).write_bytes(image)
         run("docker", "run", "--rm",
             "--mount", f"type=bind,source={ROOT/'tests/android/offline-ocr'},target=/source,readonly",
             "--mount", f"type=bind,source={ROOT/'.local/android-signing'},target=/signing,readonly",
@@ -53,10 +64,22 @@ def verify(apk, container, serial):
                 run(*adb, "install", "-r", remote)
             run(*adb, "shell", "svc", "wifi", "disable")
             run(*adb, "shell", "svc", "data", "disable")
-            output = run(*adb, "shell", "am", "instrument", "-w", "-r", "in.dawaghar.offlineqa/.OfflineOcr", capture=True)
-            print(output, flush=True)
+            output = run(*adb, "shell", "am", "instrument", "-w", "-r", "in.dawaghar.offlineqa/.OfflineOcr",
+                         capture=True, timeout=1800)
+            marker = "INSTRUMENTATION_RESULT: handwriting="
+            print("\n".join(line for line in output.splitlines() if not line.startswith(marker)), flush=True)
             if "INSTRUMENTATION_CODE: -1" not in output or "\nPASS\n" not in output or "\nFAIL\n" in output:
                 raise RuntimeError("Offline OCR journey failed")
+            drafts = json.loads(next(line[len(marker):] for line in output.splitlines() if line.startswith(marker)))
+            cases = json.loads(REFERENCE.read_text(encoding="utf8"))["cases"]
+            if drafts.keys() != cases.keys():
+                raise AssertionError("The Android reader did not review every published excerpt")
+            scores = [score_draft(drafts[key], case) for key, case in cases.items() if case["fields"]]
+            exact = sum(row["all_reference_fields_on_one_line"] for row in scores)
+            print(f"Android handwriting: {sum(bool(v) for v in drafts.values())}/{len(drafts)} drafts, {exact}/{len(scores)} exact.")
+            for field in ("name", "strength", "form"):
+                fields = [row["fields"][field] for row in scores if field in row["fields"]]
+                print(f"  {field}: {fields.count('reference present')}/{len(fields)}")
         finally:
             run(*adb, "shell", "svc", "wifi", "enable" if wifi else "disable")
             run(*adb, "shell", "svc", "data", "enable" if data else "disable")
@@ -68,5 +91,6 @@ if __name__ == "__main__":
     parser.add_argument("--apk", type=Path, default=ROOT/"web/downloads/DawaGhar.apk")
     parser.add_argument("--container", default="dawacare-emulator")
     parser.add_argument("--serial", default="emulator-5554")
+    parser.add_argument("--papers", type=Path, help="Directory containing the three checksum-verified public PDFs")
     args = parser.parse_args()
-    verify(args.apk.resolve(strict=True), args.container, args.serial)
+    verify(args.apk.resolve(strict=True), args.container, args.serial, args.papers)

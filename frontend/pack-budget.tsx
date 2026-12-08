@@ -15,7 +15,7 @@ export function PackBudget({t}:{t:(en:string,hi:string)=>string}){
     let active=true;
     setFailed(false);
     fetch("/citizen-api/packs").then(r=>{if(!r.ok)throw Error();return r.json();})
-      .then(data=>{if(active)setProducts(data.products);}).catch(()=>{if(active)setFailed(true);});
+      .then(data=>{if(active)setProducts(data.products.filter((p:Pack)=>p.mrp>0));}).catch(()=>{if(active)setFailed(true);});
     return ()=>{active=false;};
   },[open,products.length]);
   const choices=query.trim()?products.filter(packMatcher(query)).slice(0,8):[];

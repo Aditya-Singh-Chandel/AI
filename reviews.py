@@ -80,8 +80,10 @@ def routes(connect, room_exists, authorize, read_bytes, prepare_image, catalog):
             row=current(db,room)
             if not row or row["id"]!=str(review_id):
                 raise HTTPException(404,"Review ended")
-            if row["status"]!="pending" and (row["product"],row["units"])!=(answer.product,answer.units):
-                raise HTTPException(409,"Already answered")
+            if row["status"]!="pending":
+                if (row["product"],row["units"])!=(answer.product,answer.units):
+                    raise HTTPException(409,"Already answered")
+                return dict(row)
             db.execute("UPDATE line_reviews SET status=?,product=?,units=?,image=NULL WHERE room=?",
                        ("clarify" if answer.product is None else "reviewed",answer.product,answer.units,room))
             changed(db,room)

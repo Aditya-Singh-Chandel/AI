@@ -4,15 +4,17 @@ On 7 December 2026 we exercised the running scanner with **13 published handwrit
 
 The 8 December release run used the expanded field annotations: five locally scorable crops and three cloud strength anchors. The local reader matched every annotated field on 0/5 and Gemini on 1/3. The historical strength-only run below uses its original denominator. [Current verification record](../tests/README.md#verification-record-8-december-2026)
 
+On 9 December, the explicitly authorized full-corpus Gemini test sent all 13 published medication excerpts after visual inspection. It produced nine editable readings and matched every annotated field on one of the five scorable crops. Windows and Linux each matched all annotated fields on zero of five. [Field-by-field results and commands](../tests/README.md#verification-record-9-december-2026)
+
 ## Source selection
 
 | Origin | Material used | Reference |
 |---|---|---|
 | KMC Speciality Hospital, Trichy, Tamil Nadu | Ten handwriting regions from pages 2–5, 7 and 8. The clinical author identifies three difficult strengths. We cropped the region in its published orientation. | [Chanthini Devi, Kauverian Medical Journal, 2025](https://www.kauverianjournal.com/index.php/research/article/download/147/145) |
 | Government Medical College, Latur, Maharashtra | One medicine-line region from Figure 1, PDF page 1. The study describes collection at the hospital dispensary. | [Dharmadikari and colleagues, 2014](https://njppp.com/fulltext/28-1378291319.pdf) |
-| District Headquarters Hospitals, Bhadrak and Kandhamal, Odisha | One handwriting region from each hospital. The captions identify the two slips on printed page 36, PDF page 62. These two run through the local reader only. | [Comptroller and Auditor General of India, Odisha health-services audit](https://cag.gov.in/uploads/download_audit_report/2024/PHIMS_consolidated-pdf_Print-067567e0a28f367.98104073.pdf#page=62) |
+| District Headquarters Hospitals, Bhadrak and Kandhamal, Odisha | One handwriting region from each hospital. The captions identify the two slips on printed page 36, PDF page 62. These were assessed locally in the 7 and 8 December runs. | [Comptroller and Auditor General of India, Odisha health-services audit](https://cag.gov.in/uploads/download_audit_report/2024/PHIMS_consolidated-pdf_Print-067567e0a28f367.98104073.pdf#page=62) |
 
-The local checks used the medication-area images. The Google check used only the three public Trichy strength excerpts after inspection and explicit approval. Whole prescription forms and provider credentials are excluded from the distributed materials. Synthetic labels remain the reproducible controls for known positive matches and the filmed role-play.
+The local checks used the medication-area images. The 7 and 8 December Google checks used the three public Trichy strength excerpts after inspection and explicit approval. Whole prescription forms and provider credentials are excluded from the distributed materials. Synthetic labels remain the reproducible controls for known positive matches and the filmed role-play.
 
 ## What happened
 

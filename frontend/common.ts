@@ -1,4 +1,4 @@
-export type Product = {code:string|null;name:string;pack?:string;units_per_pack?:number|null;reference?:string;maker?:string;composition?:string;composition_source?:string;mrp?:number;retired?:boolean};
+export type Product = {code:string|null;name:string;pack?:string;units_per_pack?:number|null;reference?:string;maker?:string;composition?:string;composition_source?:string;mrp?:number|null;retired?:boolean};
 export type T = (en:string,hi:string)=>string;
 export type DraftLine = {text:string;product?:Product;quantity?:string;whole?:boolean};
 export const identity = (p:Product)=>p.reference||p.code||"";
@@ -47,7 +47,7 @@ export function post<T>(url:string,data:unknown,headers:Record<string,string>={}
   return json<T>(url,{method:"POST",headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(data)});
 }
 export function splitSearch(text:string){
-  const separated=text.replace(/,/g,(_,i)=>/\d/.test(text[i-1]||"")&&/\d/.test(text[i+1]||"")?",":"\n");
+  const separated=text.replace(/,/g,(_,i)=>/\p{Nd}/u.test(text[i-1]||"")&&/\p{Nd}/u.test(text[i+1]||"")?",":"\n");
   return separated.split(/[\n;।]|\s+(?:next medicine|अगली दवा)\s+/i).map(s=>s.trim()).filter(Boolean);
 }
 export function stripDirections(text:string){

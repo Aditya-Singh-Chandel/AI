@@ -152,10 +152,11 @@ public final class Journey extends Instrumentation {
     private void press(AccessibilityNodeInfo n){
         String label=text(n.getText());
         if(label.isEmpty())label=text(n.getContentDescription());
+        String role=text(n.getClassName());
         n.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.getId());
         SystemClock.sleep(180);
-        if(!label.isEmpty()){
-            AccessibilityNodeInfo ready=find(exact(label).and(AccessibilityNodeInfo::isVisibleToUser));
+        if(!n.refresh()&&!label.isEmpty()){
+            AccessibilityNodeInfo ready=find(exact(label).and(node->node.isVisibleToUser()&&role.equals(text(node.getClassName()))));
             if(ready!=null)n=ready;
         }
         Rect bounds=new Rect();
@@ -298,6 +299,12 @@ public final class Journey extends Instrumentation {
         press(seek(contains("Paracetamol Tablets IP 500 mg ·")));
         click("Check centres and partner stock");has("Offline Jan Aushadhi estimate");has("Paracetamol Tablets IP 500 mg · 1 × ₹6.56");
         has("Set a server address for live stock");
+        mark("A pending catalogue price stays outside the offline total");
+        field("Medicine name, ingredient or pack code","701");click("Find packs");
+        press(seek(contains("Pilocarpine Eye Drops IP 2% W/V · 10 ml Vial · MRP pending")));
+        click("Check centres and partner stock");
+        has("Outside this total · Pilocarpine Eye Drops IP 2% W/V");
+        has("Medicines ₹6.56 + return travel");
         String server=options.getString("server","");
         if(!server.isEmpty()){
             mark("Connected partner quote through the actual medicine search");
@@ -371,6 +378,14 @@ public final class Journey extends Instrumentation {
         };
         AccessibilityNodeInfo draft=seek(printed);
         if(draft.isChecked())throw new AssertionError("OCR draft was selected before citizen review");
+        if("yes".equals(options.getString("cloud"))){
+            click("Cancel");
+            mark("Explicitly send the synthetic label to Gemini and verify its editable fields");
+            click("Send this photo to Gemini");
+            waitNode(contains("Select medicine names you verified"),90000);
+            draft=seek(printed);
+            if(draft.isChecked())throw new AssertionError("Gemini draft was selected before citizen review");
+        }
         press(draft);click("Add selected");
         seek(n->n.isEditable()&&printed.test(n));
     }

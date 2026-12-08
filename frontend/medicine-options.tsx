@@ -9,7 +9,7 @@ type Detail={components:Ingredient[];composition:string;composition_source:strin
   exact_match:Match|null;packs:Product[];brands:Product[];related:(Match&{product:Product;offer:Offer|null})[];
   edl:{row:number;name:string;form:string;strength:string;exact:boolean}[];local_offers:Offer[];
   reference_mrp:number|null;reference_units:number|null;generic_reference:CatalogueGeneric|null;price_source:string|null;as_of:string};
-const packPrice=(p:Product)=>p.mrp!=null?money(p.mrp)+" / "+p.pack:p.pack;
+const packPrice=(p:Product)=>p.mrp!=null&&p.mrp>0?money(p.mrp)+" / "+p.pack:p.pack;
 
 export function MedicineOptions({p,pin,t,choose,compareGeneric}:{p:Product;pin:string;t:T;choose?:(p:Product)=>void;compareGeneric?:(units:number|null)=>void}){
   const key=identity(p);

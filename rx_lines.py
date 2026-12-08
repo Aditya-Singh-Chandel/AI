@@ -2,7 +2,7 @@
 import re
 import unicodedata
 
-from references import INDEX, tokens
+from references import index_cursor, tokens
 from transliteration import latin
 
 
@@ -12,7 +12,7 @@ FORM = (r"tablets?|tabs?|capsules?|caps?|injections?|inj|syrups?|syp|solutions?|
 FORM_START = re.compile(rf"^(?:{FORM}|g(?=\.))(?![\w\u0900-\u097f])[.\s:-]*", re.I)
 STRENGTH = re.compile(r"(?:\d+(?:[.,]\d+)?|[.,]\d+|\?)\s*(?:micrograms?|milligrams?|mcg|[µμ]g|mg|g|"
                       r"m[lL]|i\.?u\.?|units?|meq|mmol|%|एमजी|एमसीजी|एमएल|मिलीग्राम|माइक्रोग्राम|मि\.?\s*ग्रा\.?)"
-                      r"(?![a-z])(?:\s*/\s*(?:\d+(?:\.\d+)?\s*)?(?:ml|l|g|dose|actuation)(?![a-z]))?", re.I)
+                      r"(?![a-z])(?:\s*(?:/|per\b)\s*(?:\d+(?:[.,]\d+)?\s*)?(?:ml|l|g|dose|actuation)(?![a-z]))?", re.I)
 SUFFIX = re.compile(rf"(?:\s+|(?=\())(?:\(\s*)?(?:(?:{FORM})|(?:sustained|extended|delayed|modified|prolonged|controlled)[ -]release|"
                     r"(?:film|enteric)[ -]coated|dispersible|chewable|effervescent|ophthalmic|oral|topical|"
                     r"i\.?p\.?|b\.?p\.?|u\.?s\.?p\.?|sr|xr|er|dr|ec|cr|mr|pr|xl|dt|odt|एसआर|ईआर|w/w|w/v|v/v)"
@@ -31,12 +31,15 @@ PRIVATE = re.compile(r"(?<!\w)(?:patient|name|age|sex|gender|dob|uhid|opd|ipd|ad
                      r"mrs?\.|ms\.|date|मरी[जज़]+|रोगी|नाम|आयु|उम्र|लिंग|पता|डॉक्टर|चिकित्सक|"
                      r"अस्पताल|क्लिनिक|फोन|मोबाइल|हस्ताक्षर|तारीख|जाँच|जांच|शिकायत|एलर्जी)"
                      r"(?![A-Za-z\u0900-\u097f])|(?:\+?91[- ]?)?\d{10}\b|\S+@\S+|https?://", re.I)
+MEASURE = r"(?:mls?|millilit(?:re|er)s?|lit(?:re|er)s?|l|mg|grams?|g|drops?|puffs?|units?|एमएल|मिलीलीटर|ग्राम|बूंद(?:ें)?)"
 QTY = re.compile(r"(?<!\w)(?:qty\.?|quantity(?: to dispense)?|dispense|कुल\s*(?:मात्रा|संख्या)?)"
-                 r"\s*[:=]?\s*(\d{1,3})(?![\w.,/\-])", re.I)
+                 rf"\s*[:=]?\s*(\d{{1,3}})(?![\d.,/\-])(?:\s*(?P<measure>{MEASURE}))?(?![\w\u0900-\u097f])", re.I)
 # Local OCR can lose the tail on the Q of a printed quantity label. Accept this
 # variant only as a separate trailing field after a medicine strength or form.
 OCR_COUNT = re.compile(r"(?<!\w)oty\.?\s*[:=]?\s*(\d{1,3})\s*$", re.I)
-PER_DOSE = re.compile(r"\s*(?:(?:tablets?|capsules?)\s+)?(?:daily|per|each|every|twice|once|days?|weeks?|times?)\b", re.I)
+PER_DOSE = re.compile(r"\s*(?:(?:tablets?|capsules?)\s+)?"
+                      r"(?:daily|per|each|every|twice|once|days?|weeks?|times?|at bedtime)\b"
+                      r"|\s*(?:/|प्रति|हर\s|दिन में|रोज़?)", re.I)
 SCHEDULE = re.compile(r"(?<!\w)(OD|BD|TDS|HS|SOS|AC|PC)(?!\w)", re.I)
 DIRECTION = re.compile(r"(?<!\w)(?:take|apply|use|instill|inhale|swallow|chew|consume|repeat|"
                        r"once|twice|thrice|daily|every|morning|evening|night|bedtime|at night|"
@@ -52,8 +55,9 @@ def catalogue_name(label):
     if not terms or len(terms) > 12 or not any(t.isalpha() and len(t) > 2 for t in terms):
         return False
     phrase = '"' + ' '.join(terms) + '"'
-    return bool(INDEX.execute("SELECT 1 FROM names WHERE names MATCH ? LIMIT 1",
-                              ("title:^" + phrase + " OR ingredients:^" + phrase,)).fetchone())
+    with index_cursor("SELECT 1 FROM names WHERE names MATCH ? LIMIT 1",
+                      ("title:^" + phrase + " OR ingredients:^" + phrase,)) as rows:
+        return rows.fetchone() is not None
 
 
 def ends_at_form(text):
@@ -120,7 +124,10 @@ def candidate(raw, confidence, local_ocr=False):
         for next_strength in strengths[1:]:
             separator = body[end:next_strength.start()]
             gap = separator.strip(" /+,&()")
-            if gap and not name_visible(gap, False, bool(re.search(r"[+/,&]", separator))):
+            conjunction = re.match(r"(?:and|और)\s+", gap, re.I)
+            if conjunction:
+                gap = gap[conjunction.end():]
+            if gap and not name_visible(gap, False, bool(conjunction or re.search(r"[+/,&]", separator))):
                 return None
             end = next_strength.end()
         if body[end:end+1] == ")" and "(" in body[:end]:
@@ -128,8 +135,9 @@ def candidate(raw, confidence, local_ocr=False):
         end += ends_at_form(body[end:])
         rest = body[end:].strip()
         # Keep a printed combination intact even if one component lacks a strength.
-        if rest.startswith(("+", "/", "&", ",")):
-            other = rest.lstrip("+/&, ").strip()
+        connector = re.match(r"(?:[+/&,]\s*|(?:and|और)\s+)", rest, re.I)
+        if connector:
+            other = rest[connector.end():].strip()
             if not name_visible(other, False, True):
                 return None
             end = len(body)
@@ -146,6 +154,8 @@ def candidate(raw, confidence, local_ocr=False):
             return None
     if quantity and not PER_DOSE.match(text[quantity.end():]):
         label += " Qty " + quantity[1]
+        if measure := quantity.groupdict().get("measure"):
+            label += " " + measure
     item = {"text": label, "confidence": "low" if "?" in label else confidence}
     if schedules:
         item["schedule"] = schedules

@@ -32,7 +32,13 @@ def latin(text):
             else:
                 result.append(SIGNS.get(char, VOWELS.get(char, {"ं":"n","ँ":"n","़":"","्":""}.get(char,char))))
         return "".join(result)
-    return re.sub(r"[ऀ-ॣ]+",convert,text.translate(str.maketrans("०१२३४५६७८९","0123456789")))
+    text = re.sub(r"[ऀ-ॣ]+",convert,text.translate(str.maketrans("०१२३४५६७८९","0123456789")))
+    # A single comma before one or two fractional digits (or after a leading zero)
+    # is unambiguous next to a strength unit. Leave thousands-grouped numbers intact.
+    text = re.sub(r"(?<![\d.,])(\d+),(\d+)(?=\s*(?:mcg|mg|ml|iu|g|%)(?![a-z]))",
+                  lambda m: m[1]+"."+m[2] if m[1]=="0" or len(m[2])<=2 else m[0], text, flags=re.I)
+    return re.sub(r"(?<=\d)(\s*(?:mcg|mg|ml|iu|g))\s+per\s+(?=(?:\d+(?:\.\d+)?\s*)?(?:ml|l|g)\b)",
+                  r"\1/", text, flags=re.I)
 
 
 def phonetic(word):

@@ -132,6 +132,27 @@ public final class OfflineOcr extends Instrumentation {
             tapDialog("Delete");
             waitView("Add a prescription");
             report("The saved synthetic record had no attachment. Deleted the temporary record.");
+            click("Add a prescription");
+            org.json.JSONObject drafts = new org.json.JSONObject();
+            for (String filename : getContext().getAssets().list("")) {
+                if (!filename.endsWith(".png")) continue;
+                if (photo != null) photo.delete();
+                photo = File.createTempFile("handwriting-", ".png", activity.getCacheDir());
+                try (InputStream input = getContext().getAssets().open(filename);
+                     OutputStream out = new FileOutputStream(photo)) {
+                    byte[] bytes = new byte[8192];
+                    int count;
+                    while ((count = input.read(bytes)) != -1) out.write(bytes, 0, count);
+                }
+                pickUri(Uri.fromFile(photo));
+                click("Read on this phone (offline)");
+                Map<String, Boolean> candidates = readDialog();
+                check(!candidates.containsValue(true), "A handwriting candidate was preselected.");
+                if (!candidates.isEmpty()) tapDialog("Cancel");
+                drafts.put(filename.substring(0, filename.length() - 4),
+                           android.text.TextUtils.join("\n", candidates.keySet()));
+            }
+            result.putString("handwriting", drafts.toString());
             result.putString("stream", output + "PASS\n");
         } catch (Throwable e) {
             StringWriter trace = new StringWriter();

@@ -1,5 +1,11 @@
 # Citizen journey and deployment contract
 
+Simultaneous visitors must get the same reference identities, compositions and alternatives they would see individually. A written decimal comma in a fractional strength, including Hindi digits, must keep its value through search. A prescription draft preserves a written concentration such as “125 mg per 5 ml” and both explicitly named components of a combination. A per-dose volume stays out of the dispensing count. A total measured quantity retains its written unit, such as “Qty 30 ml”. The finder searches for the medicine and its concentration, and the visitor chooses the number of packs separately.
+
+The 25 km partner-stock boundary uses the measured distance before display rounding. A retired reference may remain in historical records. New stock publications, enquiries, pickup holds and pharmacist corrections require a current presentation. Retrying an already accepted rehearsal review returns the same answer and leaves the room revision unchanged. When a patient changes the counting unit while editing a prescription, they enter the daily use for that unit again.
+
+PMBI marks a zero in its published source as a price under process. These packs remain searchable. The API returns a null reference MRP, the offline Android estimate excludes their cost, and the citizen can ask the pharmacy for a price. A partner can publish a positive observed price. A participating public facility can separately confirm a zero-cost offer through its stock enquiry. [PMBI product list and zero-MRP note](https://www.pmbi.co.in/ProductList.aspx)
+
 A confirmed medicine and quantity show the lowest published Jan Aushadhi cost for enough comparable whole packs and, separately, the lowest fresh pharmacy price for that generic. A price difference uses equal requested quantities. Exact ingredients, strength, units, form and release are required. A different strength or an uncertain salt label stays in pharmacist review. A visitor chooses whether an exact generic can enter their basket.
 
 The trip results compare the cost of the medicines, travel and the combined return trip. They show the start location, each pharmacy in visit order, the distance of each leg including the return, and the medicines to collect at each counter. The visitor can change the estimated fare or choose zero travel cost. Road routing uses available OpenStreetMap roads. If road routing is unavailable, the app labels its distance estimate and fare assumption. Missing locations and unpriced or unavailable lines stay visible. A larger search identifies when only a selection of routes was compared.
@@ -43,6 +49,8 @@ Choosing a brand opens the ingredients for that specific presentation. Reviewed 
 Illness search starts with an empty result area. Search or Enter submits an English, Hindi or transliterated term, with a recovery path for an empty query or missing topic. Each result opens a bilingual topic in the app, links to a specific patient resource and offers a next action for an existing prescription. Changing the text waits for another submission. Saved links, Back and mobile navigation preserve the submitted search.
 
 ## Discovery, live confirmation and pickup
+
+The server finishes initializing its shared discovery workflow before it accepts requests. The first visitor can compare a basket as soon as the server reports ready.
 
 A citizen can enter names, record or upload up to twenty seconds of speech for local Whisper transcription, or supply a prescription photo. Hindi and English speech produce an editable search. Silence, an unsupported recording, a disabled microphone or an unavailable model leaves typing available. Photos and voice transcripts require the citizen to confirm the exact medicine and quantity. A published catalogue price and an essential-list entry can guide a visit. A priced trip requires pharmacy evidence.
 

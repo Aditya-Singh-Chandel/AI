@@ -210,8 +210,9 @@ def routes(connect, read_photo_bytes, prepare_image):
 
     @router.post("/stock")
     def observe(body: Observation, x_partner: str=Header("")):
+        entry = reference_by_id(body.reference) if body.reference else None
         if (bool(body.code) == bool(body.reference) or (body.code and body.code not in PRODUCTS)
-                or (body.reference and not reference_by_id(body.reference))):
+                or (body.reference and (not entry or entry["retired"]))):
             raise HTTPException(422, "Unknown catalogue pack")
         with closing(connect()) as db, db:
             begin_write(db, "partner:"+token_hash(x_partner))
@@ -250,7 +251,8 @@ def routes(connect, read_photo_bytes, prepare_image):
             observed = row.get("observed")
             fresh = observed and now-observed < (INVENTORY_FRESH_SECONDS if packs else 21600)
             price = discounted_price(row["price"],shop["discount"]) if fresh and packs else None
-            shop.update(observed=observed,price=price,packs=packs,above_published_mrp=bool(price and code in PACKS and price>PACKS[code]["mrp"]),
+            mrp = PACKS.get(code, {}).get("mrp")
+            shop.update(observed=observed,price=price,packs=packs,above_published_mrp=bool(price and mrp and price>mrp),
                         status=("available" if packs else "sold_out") if fresh else "unconfirmed")
             reply = replies.get((shop["id"],code or reference,1,True))
             if reply and reply["answered"] > (observed or 0):

@@ -35,7 +35,7 @@ def public_options(key, db=None):
     packs = ([p] if p.get("code") and p.get("mrp") is not None else []) + matches
     # An MRP describes one named package, never a pharmacy stock observation.
     return {"key":key,"pm_pack":next(({"code":v["code"],"name":v["name"],"pack":v.get("pack"),"mrp":v["mrp"]}
-                    for v in packs if v.get("mrp") is not None),None),
+                    for v in packs if v.get("mrp")),None),
             "edl_exact":any(x["exact"] for x in edl),"edl_ingredient":bool(edl),
             "pharmacist_review":comparison["pharmacist_review"]}
 

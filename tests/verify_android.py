@@ -3,6 +3,7 @@
 import argparse
 from contextlib import contextmanager
 from hashlib import sha256
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -13,9 +14,9 @@ ROOT = Path(__file__).resolve().parents[1]
 HARNESS = "in.dawaghar.care.qa/.Journey"
 
 
-def run(*args, input_bytes=None, timeout=240):
+def run(*args, input_bytes=None, timeout=240, env=None):
     result = subprocess.run(list(map(str, args)), input=input_bytes, stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, timeout=timeout)
+                            stderr=subprocess.STDOUT, timeout=timeout, env=env)
     output = result.stdout.decode("utf8", errors="replace").strip()
     if result.returncode:
         raise RuntimeError(output)
@@ -23,15 +24,26 @@ def run(*args, input_bytes=None, timeout=240):
 
 
 @contextmanager
-def isolated_service(image, container):
+def isolated_service(image, container, cloud=False):
     if not image:
         yield ""
         return
     name = "dawacare-android-qa-" + uuid4().hex[:10]
+    settings = os.environ.copy()
+    optional = []
+    if cloud:
+        from dotenv import dotenv_values
+        stored = dotenv_values(ROOT / ".env", encoding="utf-8-sig")
+        for key in ("GEMINI_API_KEY", "GEMINI_MODEL"):
+            if value := settings.get(key) or stored.get(key):
+                settings[key] = value
+                optional.extend(["-e", key])
+        if not settings.get("GEMINI_API_KEY"):
+            raise ValueError("The native Gemini check requires a configured server key")
     run("docker", "run", "--rm", "-d", "--name", name, "--network", "container:" + container,
         "--read-only", "--tmpfs", "/tmp:rw,size=160m", "-e", "PORT=18742", "-e", "PYTHON_DOTENV_DISABLED=1",
-        "-e", "DAWAGHAR_DB=/tmp/synthetic.sqlite3", image, "uvicorn", "app:app",
-        "--host", "0.0.0.0", "--port", "18742", "--access-log")
+        "-e", "DAWAGHAR_DB=/tmp/synthetic.sqlite3", *optional, image, "uvicorn", "app:app",
+        "--host", "0.0.0.0", "--port", "18742", "--access-log", env=settings)
     try:
         for attempt in range(25):
             try:
@@ -63,6 +75,7 @@ def main():
     parser.add_argument("--apk", type=Path, default=ROOT / "web/downloads/DawaGhar.apk")
     parser.add_argument("--service-image", help="Local DawaGhar image for the isolated real OCR and partner-stock checks")
     parser.add_argument("--modes", nargs="+", choices=["guide", "records", "stock", "ocr"])
+    parser.add_argument("--cloud", action="store_true", help="Also read the synthetic printed label with Gemini on the device")
     parser.add_argument("--screenshot", type=Path, help="Capture the public Hindi guide category page")
     args = parser.parse_args()
     adb = ["docker", "exec", args.container, "adb", "-s", args.serial]
@@ -73,6 +86,8 @@ def main():
     modes = args.modes or (["guide", "records", "stock", "ocr"] if args.service_image else ["guide", "records", "stock"])
     if "ocr" in modes and not args.service_image:
         raise ValueError("Use --service-image to exercise the real synthetic image through local OCR.")
+    if args.cloud and "ocr" not in modes:
+        parser.error("--cloud requires the OCR journey and its isolated service image")
     work = "/tmp/dawacare-qa"
     run("docker", "exec", args.container, "mkdir", "-p", work)
     for file in ("AndroidManifest.xml", "build.sh", "Journey.java", "PackLookupCheck.java"):
@@ -102,9 +117,11 @@ def main():
         run(*adb, "shell", "am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
             "-d", "file://" + sample)
     failures = []
-    with isolated_service(args.service_image, args.container) as server:
+    with isolated_service(args.service_image, args.container, args.cloud) as server:
         for mode in modes:
             extras = ["-e", "mode", mode]
+            if mode == "ocr" and args.cloud:
+                extras += ["-e", "cloud", "yes"]
             if server:
                 extras += ["-e", "server", server, "-e", "stockLabel", "QA%20Pharmacy%20East"]
             if mode == "guide" and args.screenshot:

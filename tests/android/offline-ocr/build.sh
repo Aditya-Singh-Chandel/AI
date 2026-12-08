@@ -5,7 +5,7 @@ trap 'rm -rf "$work"' EXIT
 cd "$work"
 bt="$ANDROID_HOME/build-tools/35.0.0"
 android="$ANDROID_HOME/platforms/android-35/android.jar"
-"$bt/aapt2" link -I "$android" -o probe.apk --manifest /source/AndroidManifest.xml
+"$bt/aapt2" link -I "$android" -A /output/crops -o probe.apk --manifest /source/AndroidManifest.xml
 mkdir classes dex
 javac -encoding UTF-8 --release 8 -classpath "$android" -d classes /source/OfflineOcr.java
 jar cf probe.jar -C classes .

@@ -66,9 +66,11 @@ def apply_reply(db, row, answer):
         if not answer.available or not terms or terms["offered_price"] is None:
             raise HTTPException(422,"No quoted pack price to confirm")
         db.execute("UPDATE nearby_checks SET accepted_price=offered_price WHERE request_id=?",(row["id"],))
-    if row["kind"]=="review" and answer.available and not product(answer.key or ""):
-        raise HTTPException(422,"Choose an exact catalogue identifier")
     if row["kind"]=="review":
+        if answer.available:
+            entry = product(answer.key or "")
+            if not entry or entry.get("retired"):
+                raise HTTPException(422,"Choose a current catalogue presentation")
         review_objects.release(db,row["image"])
     hold = answer.available and answer.hold and row["kind"]=="hold"
     state = ("reviewed" if answer.available else "clarify") if row["kind"]=="review" else (
@@ -206,8 +208,8 @@ def routes(connect, read_bytes, prepare_image, transcribe):
     def check(body: Check, request: Request):
         quota(connect,request,"stock-check",40)
         p=product(body.key)
-        if not p:
-            raise HTTPException(422,"Unknown presentation")
+        if not p or p.get("retired"):
+            raise HTTPException(422,"Choose a current presentation")
         with closing(connect()) as db, db:
             begin_write(db, f"shop:{body.shop}" if body.hold else "nearby:"+formulation_key(p))
             shop=active(db,body.shop)

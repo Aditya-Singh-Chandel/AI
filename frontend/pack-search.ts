@@ -13,7 +13,10 @@ export function normalizePackText(text:string) {
   return text.normalize("NFC").toLowerCase().replace(/[०-९]/g,c=>String(c.charCodeAt(0)-0x966))
     .replace(/मि[.\s]*ग्रा\.?/g,"mg").replace(/[µμ]g/g,"mcg").replace(/cetrizine/g,"cetirizine")
     .replace(/(^|[^\p{L}\p{N}_.])\.(?=\d)/gu,(_,prefix)=>prefix+"0.")
-    .replace(/[\p{L}\p{M}]+/gu,word=>typeof aliases[word]==="string"?aliases[word]:word);
+    .replace(/[\p{L}\p{M}]+/gu,word=>typeof aliases[word]==="string"?aliases[word]:word)
+    .replace(/(?<![\d.,])(\d+),(\d+)(?=\s*(?:mcg|mg|ml|iu|g|%)(?![a-z]))/g,
+      (written,whole,fraction)=>whole==="0"||fraction.length<=2?whole+"."+fraction:written)
+    .replace(/(\d\s*(?:mcg|mg|ml|iu|g))\s+per\s+(?=(?:\d+(?:\.\d+)?\s*)?(?:ml|l|g)\b)/g,"$1/");
 }
 
 export const packWords=(s:string):string[]=>s.match(/\d+(?:\.\d+)?|[\p{L}\p{M}]+/gu)??[];

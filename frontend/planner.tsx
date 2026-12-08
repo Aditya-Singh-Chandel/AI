@@ -34,7 +34,7 @@ export function Pick({value,chosen,products,t,change,choose}:{value:string;chose
   ];
   const choices=groups.flatMap(g=>g.items);
   return <><label>{t("Medicine as written","लिखा हुआ दवा का नाम")}<input maxLength={240} value={value} onChange={e=>change(e.target.value)}/></label>
-    {chosen?<p><strong>{chosen.name}</strong> · {chosen.pack} · {identity(chosen)} {chosen.mrp!=null&&" · PMBI MRP "+money(chosen.mrp)} <button type="button" onClick={()=>change(value)}>{t("Change","बदलें")}</button></p>:<>
+    {chosen?<p><strong>{chosen.name}</strong> · {chosen.pack} · {identity(chosen)} {chosen.mrp!=null&&chosen.mrp>0&&" · PMBI MRP "+money(chosen.mrp)} <button type="button" onClick={()=>change(value)}>{t("Change","बदलें")}</button></p>:<>
       <label>{t("Confirm exact pack, strength and release","सही पैक, शक्ति और रिलीज़ की पुष्टि करें")}<select value="" onChange={e=>{const p=choices.find(x=>identity(x)===e.target.value);if(p)choose(p);}}><option value="">{t("Choose a presentation","दवा का सही रूप चुनें")}</option>{groups.filter(g=>g.items.length).map(g=><optgroup key={g.label} label={g.label}>{g.items.map(p=><option key={identity(p)} value={identity(p)}>{p.name} · {p.composition||p.pack} · {identity(p)}</option>)}</optgroup>)}</select></label>
       {q&&!loading&&!choices.length&&<small>{error?t("Brand search unavailable. Retry or ask a pharmacist.","ब्रांड खोज उपलब्ध नहीं है। फिर प्रयास करें या फार्मासिस्ट से पूछें।"):t("No match yet. Check the spelling on the original.","मिलान नहीं मिला। मूल नाम की वर्तनी जाँचें।")}</small>}</>}</>;
 }

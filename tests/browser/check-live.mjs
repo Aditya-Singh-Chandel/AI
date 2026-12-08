@@ -20,6 +20,9 @@ try {
   await check("Public catalogue", async()=>{
     await page.goto(base+"/partners.html");
     await page.locator("#publicLink").click();
+    await page.getByRole("searchbox").fill("23");
+    await page.getByRole("button",{name:/Pack.*#23\b/}).waitFor();
+    await page.goto(base+"/?public=1");
     const snapshot=await page.evaluate(async()=>(await fetch("/pmbjp.json")).json());
     source=snapshot.source; product=snapshot.products.find(p=>p.code==="23");
     await page.locator("#official").fill(product.name);

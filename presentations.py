@@ -7,7 +7,7 @@ from functools import lru_cache
 
 from pathlib import Path
 
-from references import INDEX, PACKS, REVIEWED, record, reference_by_id
+from references import PACKS, REVIEWED, index_cursor, record, reference_by_id
 
 UNIT = r"(mcg|mg|g|iu)"
 STRENGTH = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)\s*" + UNIT + r"\b")
@@ -105,14 +105,14 @@ def strict_brand_peers(key, limit=12):
     peers = [p for p in reviewed if signature(p) == sig]
     if len(sig[0]) > 1:
         return peers[:limit]
-    rows = INDEX.execute("""SELECT d.* FROM names JOIN drug d ON d.id=names.rowid
-                          WHERE names MATCH ? AND d.retired=0 AND d.ref LIKE 'in:%'""", (expr,))
-    for row in rows:
-        candidate = record(row)
-        if candidate["reference"] != key and signature(candidate) == sig:
-            peers.append(candidate)
-            if len(peers) >= limit:
-                break
+    with index_cursor("""SELECT d.* FROM names JOIN drug d ON d.id=names.rowid
+                         WHERE names MATCH ? AND d.retired=0 AND d.ref LIKE 'in:%'""", (expr,)) as rows:
+        for row in rows:
+            candidate = record(row)
+            if candidate["reference"] != key and signature(candidate) == sig:
+                peers.append(candidate)
+                if len(peers) >= limit:
+                    break
     return peers
 
 

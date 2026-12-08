@@ -165,7 +165,7 @@ function SignedRecords({t,username,initialMedicines,initialImage,onAuthChange}:P
           <details open={m.stock!==""||undefined}><summary>{t("Track medicine left at home","घर पर बची दवा का हिसाब")}</summary>
             <label>{t("Amount counted","गिनी हुई मात्रा")}<input type="number" min="0" max="99999" step=".001" value={m.stock}
               onChange={e=>setLine(i,{stock:e.target.value})}/></label>
-            {m.stock!==""&&<><label>{t("Counted in","गिनती की इकाई")}<select aria-label={t("Counted in","गिनती की इकाई")} required value={m.unit} onChange={e=>setLine(i,{unit:e.target.value})}>
+            {m.stock!==""&&<><label>{t("Counted in","गिनती की इकाई")}<select aria-label={t("Counted in","गिनती की इकाई")} required value={m.unit} onChange={e=>setLine(i,{unit:e.target.value,daily:""})}>
               <option value="">{t("Choose unit","इकाई चुनें")}</option>{options(units,t)}</select></label>
               <label>{t("Count date","गिनती की तारीख")}<input type="date" max={currentDate()} value={m.date||currentDate()} onChange={e=>setLine(i,{date:e.target.value})}/></label>
               <label>{t("Your existing daily use in the same units (optional)","इसी इकाई में आपकी मौजूदा दैनिक खपत (वैकल्पिक)")}<input type="number" min=".001" max="9999" step=".001" value={m.daily}

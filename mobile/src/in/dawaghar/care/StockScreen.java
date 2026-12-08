@@ -219,8 +219,8 @@ final class StockScreen {
                     item.optString("name")
                             + " · "
                             + item.optString("pack")
-                            + " · PMBI MRP "
-                            + rupees(item.optInt("mrp")),
+                            + (item.optInt("mrp") > 0 ? " · PMBI MRP " + rupees(item.optInt("mrp"))
+                                    : " · " + t("MRP pending", "एमआरपी लंबित है")),
                     () -> select(item));
         }
         if (found == 0)
@@ -521,7 +521,7 @@ final class StockScreen {
                 int units = size.matches() ? Integer.parseInt(size.group(1)) : 0;
                 count = units > 0 ? (count + units - 1) / units : 0;
             }
-            if (p.isNull("code") || p.isNull("mrp") || count == 0) {
+            if (p.isNull("code") || p.optLong("mrp") <= 0 || count == 0) {
                 missing.add(p.optString("name"));
                 continue;
             }

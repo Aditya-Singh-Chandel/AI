@@ -8,8 +8,10 @@ import math
 import re
 import sqlite3
 import unicodedata
+from contextlib import closing, contextmanager
 from functools import lru_cache
 from pathlib import Path
+from threading import Lock
 
 from fastapi import APIRouter, Query
 
@@ -20,7 +22,8 @@ def read_data(name):
 
 CENTRES = read_data("up-centres.json")
 PINS = read_data("up-pins.json")
-PACKS = {r["code"]: r for r in read_data("pack-prices.json")}
+# PMBI uses zero for an MRP still under process. Keep the source snapshot verbatim.
+PACKS = {r["code"]: {**r, "mrp": r["mrp"] or None} for r in read_data("pack-prices.json")}
 REVIEWED = {p["reference"]: {**p, "composition": group["composition"], "composition_source": group["source"]}
             for group in read_data("reviewed-formulations.json") for p in group["products"]}
 DISTRICTS = sorted({r["district"] for r in CENTRES})
@@ -29,6 +32,14 @@ with gzip.open(DATA / "medicine-index.db.gz", "rb") as snapshot:
     INDEX.deserialize(snapshot.read())
 INDEX.row_factory = sqlite3.Row
 INDEX.execute("PRAGMA query_only=ON")
+_index_lock = Lock()
+
+
+@contextmanager
+def index_cursor(query, args=()):
+    # All workers share one deserialized snapshot. Hold the lock until fetching finishes.
+    with _index_lock, closing(INDEX.execute(query, args)) as cursor:
+        yield cursor
 
 
 def tokens(text):
@@ -46,7 +57,8 @@ def record(row):
 
 
 def reference_by_id(ref):
-    row = INDEX.execute("SELECT * FROM drug WHERE ref=?", (ref,)).fetchone()
+    with index_cursor("SELECT * FROM drug WHERE ref=?", (ref,)) as cursor:
+        row = cursor.fetchone()
     return record(row) if row else None
 
 
@@ -105,9 +117,9 @@ def find_rows(parts, limit, title_only=False, autocomplete=False):
     expression = " AND ".join(terms)
     if title_only:
         expression = "title:("+expression+")"
-    hits = INDEX.execute("""SELECT d.* FROM names JOIN drug d ON d.id=names.rowid
-        WHERE names MATCH ? ORDER BY rank LIMIT ?""", (expression, limit)).fetchall()
-    return [record(row) for row in hits]
+    with index_cursor("""SELECT d.* FROM names JOIN drug d ON d.id=names.rowid
+            WHERE names MATCH ? ORDER BY rank LIMIT ?""", (expression, limit)) as rows:
+        return [record(row) for row in rows]
 
 
 @lru_cache(maxsize=512)
@@ -143,9 +155,9 @@ def search_names(query, limit):
     if not words:
         return {"matches":[],"similar":[], "name_only":[]}
     target=words[0]
-    candidates=[r[0] for r in INDEX.execute(
-        "SELECT word FROM vocabulary WHERE word>=? AND word<? AND length(word) BETWEEN ? AND ?",
-        (target[:2],target[:2]+"{",len(target)-2,len(target)+2))]
+    with index_cursor("SELECT word FROM vocabulary WHERE word>=? AND word<? AND length(word) BETWEEN ? AND ?",
+                      (target[:2],target[:2]+"{",len(target)-2,len(target)+2)) as rows:
+        candidates = [r[0] for r in rows]
     near=difflib.get_close_matches(target,candidates,n=12,cutoff=.70)
     near += [w for w in candidates if w not in near and phonetic(w)==phonetic(target)][:8]
     similar=[]
@@ -153,8 +165,9 @@ def search_names(query, limit):
         other=[p for p in parts if p!=target and (len(p)>1 or p.isdigit())]
         # Require the proposed name as a whole word and retain strength / release / form constraints.
         expr="title:("+" AND ".join('"'+w+'"' for w in [spelling,*other])+")"
-        rows=INDEX.execute("SELECT d.* FROM names JOIN drug d ON d.id=names.rowid WHERE names MATCH ? ORDER BY rank LIMIT 2",(expr,))
-        similar.extend(record(r) for r in rows)
+        with index_cursor("SELECT d.* FROM names JOIN drug d ON d.id=names.rowid WHERE names MATCH ? ORDER BY rank LIMIT 2",
+                          (expr,)) as rows:
+            similar.extend(record(r) for r in rows)
         if len(similar)>=6:break
     return {"matches":[],"similar":[r for r in similar if supports(r)][:6], "name_only":[]}
 
@@ -205,7 +218,7 @@ def references(q: str=Query(min_length=1,max_length=240),limit: int=Query(defaul
             from public_catalogue import similar_names
             return {**result,"similar":similar_names(q,limit)}
         return result
-    return cached("references-v4-"+AS_OF, f"{q.strip().casefold()}|{limit}", lookup)
+    return cached("references-v5-"+AS_OF, f"{q.strip().casefold()}|{limit}", lookup)
 
 
 @router.get("/directory/{pin}")

@@ -56,6 +56,9 @@ def cleanup():
 
 @asynccontextmanager
 async def lifespan(app):
+    from citizen_workflow import graph
+    graph()
+
     async def maintain():
         while True:
             await asyncio.to_thread(cleanup)
@@ -106,9 +109,10 @@ if not postgres_url():
         db.commit()
 
 def purge_rooms(db):
+    cutoff = time.time()
     for table in ("stock", "checks", "stock_reports", "line_reviews"):
-        db.execute(f"DELETE FROM {table} WHERE room IN (SELECT id FROM rooms WHERE expires<=?)", (time.time(),))
-    db.execute("DELETE FROM rooms WHERE expires<=?", (time.time(),))
+        db.execute(f"DELETE FROM {table} WHERE room IN (SELECT id FROM rooms WHERE expires<=?)", (cutoff,))
+    db.execute("DELETE FROM rooms WHERE expires<=?", (cutoff,))
 
 
 def room_exists(db, room):
@@ -628,7 +632,7 @@ def counter_plan(request: CounterRequest):
             lines = []
             for item in items:
                 pack = PACKS.get(pack_codes.get(item.product))
-                if not pack:
+                if not pack or pack["mrp"] is None:
                     return None
                 pack_size = int(pack["pack"].split("'")[0])
                 count = (item.units + pack_size - 1) // pack_size
