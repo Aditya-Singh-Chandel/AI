@@ -11,17 +11,11 @@ try {
   const errors=[];
   page.on("pageerror",error=>errors.push(error.message));
   await page.goto(base+"/records");
-  const authTab=page.waitForEvent("popup");
-  await page.getByRole("link",{name:"Open account in a new tab, then return here"}).click();
-  const login=await authTab;
-  await login.getByRole("button",{name:"Register",exact:true}).click();
+  await page.getByRole("button",{name:"Register",exact:true}).click();
   const username="check-"+randomUUID();
-  await login.getByLabel("Account ID").fill(username);
-  await login.getByLabel(/Password/).fill("synthetic-test-password");
-  await login.getByRole("button",{name:"Create account"}).click();
-  await login.getByRole("button",{name:"Sign out"}).waitFor();
-  await login.close();
-  await page.bringToFront();
+  await page.getByLabel("Account ID").fill(username);
+  await page.getByLabel(/Password/).fill("synthetic-test-password");
+  await page.getByRole("button",{name:"Create account"}).click();
   await page.getByRole("button",{name:"Add a prescription",exact:true}).click({timeout:12000});
   await page.getByLabel("Confirmed name and strength").fill("Synthetic tablet");
   await page.getByText("Track medicine left at home",{exact:true}).click();
@@ -53,5 +47,5 @@ try {
   await record.getByRole("button",{name:"हटाने की पुष्टि करें"}).click();
   await record.waitFor({state:"detached"});
   assert.deepEqual(errors,[]);
-  console.log("Passed new-tab registration, two saved medicines, refill estimate, age-filtered bilingual recall, narrow Hindi layout and deletion.");
+  console.log("Passed in-place registration, two saved medicines, refill estimate, age-filtered bilingual recall, narrow Hindi layout and deletion.");
 } finally {await browser.close();}

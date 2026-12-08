@@ -19,6 +19,10 @@
 !transliteration.py
 !partner_requests.py
 !district_reports.py
+!storage.py
+!sample_pharmacies.py
+!migrate_storage.py
+!postgres_schema.sql
 !invite_partner.py
 !web/
 !web/**

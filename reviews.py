@@ -6,6 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from infrastructure import wake
+from storage import begin_write, postgres_url
 
 LIFETIME = 15 * 60
 
@@ -17,9 +18,10 @@ class Answer(BaseModel):
 
 def routes(connect, room_exists, authorize, read_bytes, prepare_image, catalog):
     router = APIRouter(prefix="/api/{room}/line-review")
-    with closing(connect()) as db:
-        db.execute("""CREATE TABLE IF NOT EXISTS line_reviews(room TEXT PRIMARY KEY,id TEXT,expires REAL,
-                   image BLOB,status TEXT,product INTEGER,units INTEGER)""")
+    if not postgres_url():
+        with closing(connect()) as db:
+            db.execute("""CREATE TABLE IF NOT EXISTS line_reviews(room TEXT PRIMARY KEY,id TEXT,expires REAL,
+                       image BLOB,status TEXT,product INTEGER,units INTEGER)""")
 
     def current(db,room):
         db.execute("DELETE FROM line_reviews WHERE expires<=?", (time.time(),))
@@ -42,7 +44,7 @@ def routes(connect, room_exists, authorize, read_bytes, prepare_image, catalog):
             room_exists(db, room)
         image = prepare_image(await read_bytes(request,1_000_000),max_side=1100)
         with closing(connect()) as db, db:
-            db.execute("BEGIN IMMEDIATE")
+            begin_write(db, "room:"+room)
             room_exists(db,room)
             item = current(db,room)
             if item and item["id"]!=str(review_id):
@@ -73,7 +75,7 @@ def routes(connect, room_exists, authorize, read_bytes, prepare_image, catalog):
                 or answer.product is not None and answer.product>=len(catalog)):
             raise HTTPException(422,"Choose the exact tablet and count")
         with closing(connect()) as db, db:
-            db.execute("BEGIN IMMEDIATE")
+            begin_write(db, "room:"+room)
             authorize(db,room,x_operator)
             row=current(db,room)
             if not row or row["id"]!=str(review_id):

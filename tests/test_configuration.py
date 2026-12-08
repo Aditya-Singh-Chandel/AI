@@ -18,7 +18,7 @@ class ConfigurationTests(unittest.TestCase):
             install = Path(temp) / "install"
             install.mkdir()
             for name in ("app.py", "citizen.py", "partners.py", "reviews.py", "references.py",
-                         "messaging.py", "invite_partner.py"):
+                         "messaging.py", "invite_partner.py", "storage.py"):
                 shutil.copy(ROOT / name, install / name)
             shutil.copytree(ROOT / "data", install / "data")
             (install / "web").mkdir()

@@ -4,7 +4,7 @@ import hmac
 import json
 import os
 import secrets
-import sqlite3
+from storage import postgres_url, begin_write
 import time
 from contextlib import closing
 from pathlib import Path
@@ -48,21 +48,22 @@ def token_hash(value):
 
 def routes(connect, read_photo_bytes, prepare_image):
     router = APIRouter(prefix="/citizen-api")
-    with closing(connect()) as db:
-        db.executescript("""
-            CREATE TABLE IF NOT EXISTS citizens(id INTEGER PRIMARY KEY, login TEXT UNIQUE,
-                salt BLOB, password BLOB, demo INTEGER NOT NULL DEFAULT 0);
-            CREATE TABLE IF NOT EXISTS citizen_sessions(token TEXT PRIMARY KEY, citizen INTEGER, expires REAL);
-            CREATE INDEX IF NOT EXISTS citizen_sessions_expiry ON citizen_sessions(expires);
-            CREATE TABLE IF NOT EXISTS saved_medicines(id INTEGER PRIMARY KEY, citizen INTEGER,
-                identity TEXT, code TEXT, name TEXT, UNIQUE(citizen,identity));
-            CREATE TABLE IF NOT EXISTS catalogue_stock(shop INTEGER, code TEXT, packs INTEGER,
-                price INTEGER, observed REAL, PRIMARY KEY(shop,code));
-        """)
-        db.execute("BEGIN IMMEDIATE")
-        if "reference" not in {r[1] for r in db.execute("PRAGMA table_info(saved_medicines)")}:
-            db.execute("ALTER TABLE saved_medicines ADD COLUMN reference TEXT")
-        db.commit()
+    if not postgres_url():
+        with closing(connect()) as db:
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS citizens(id INTEGER PRIMARY KEY, login TEXT UNIQUE,
+                    salt BLOB, password BLOB, demo INTEGER NOT NULL DEFAULT 0);
+                CREATE TABLE IF NOT EXISTS citizen_sessions(token TEXT PRIMARY KEY, citizen INTEGER, expires REAL);
+                CREATE INDEX IF NOT EXISTS citizen_sessions_expiry ON citizen_sessions(expires);
+                CREATE TABLE IF NOT EXISTS saved_medicines(id INTEGER PRIMARY KEY, citizen INTEGER,
+                    identity TEXT, code TEXT, name TEXT, UNIQUE(citizen,identity));
+                CREATE TABLE IF NOT EXISTS catalogue_stock(shop INTEGER, code TEXT, packs INTEGER,
+                    price INTEGER, observed REAL, PRIMARY KEY(shop,code));
+            """)
+            db.execute("BEGIN IMMEDIATE")
+            if "reference" not in {r[1] for r in db.execute("PRAGMA table_info(saved_medicines)")}:
+                db.execute("ALTER TABLE saved_medicines ADD COLUMN reference TEXT")
+            db.commit()
 
     def user(db, cookie):
         return db.execute("""SELECT c.* FROM citizen_sessions s JOIN citizens c ON c.id=s.citizen
@@ -102,12 +103,12 @@ def routes(connect, read_photo_bytes, prepare_image):
             raise HTTPException(409, "ID unavailable")
         salt = secrets.token_bytes(16)
         with closing(connect()) as db, db:
-            try:
-                citizen = db.execute("INSERT INTO citizens(login,salt,password) VALUES(?,?,?)",
-                                     (login, salt, password_hash(body.password,salt))).lastrowid
-            except sqlite3.IntegrityError:
+            row = db.execute("""INSERT INTO citizens(login,salt,password) VALUES(?,?,?)
+                                ON CONFLICT(login) DO NOTHING RETURNING id""",
+                             (login, salt, password_hash(body.password,salt))).fetchone()
+            if row is None:
                 raise HTTPException(409, "ID unavailable")
-            return begin_session(db, citizen, request, response)
+            return begin_session(db, row[0], request, response)
 
     @router.post("/login")
     def login(body: Credentials, request: Request, response: Response):
@@ -117,7 +118,7 @@ def routes(connect, read_photo_bytes, prepare_image):
                 secret = os.getenv("DAWAGHAR_DEMO_PASSWORD")
                 if not secret or not hmac.compare_digest(body.password.encode(),secret.encode()):
                     raise HTTPException(401, "Incorrect credentials")
-                citizen = db.execute("INSERT INTO citizens(demo) VALUES(1)").lastrowid
+                citizen = db.execute("INSERT INTO citizens(demo) VALUES(1) RETURNING id").fetchone()[0]
             else:
                 row = db.execute("SELECT * FROM citizens WHERE login=?", (login_id,)).fetchone()
                 hashed = password_hash(body.password, row["salt"] if row else bytes(16))
@@ -134,7 +135,7 @@ def routes(connect, read_photo_bytes, prepare_image):
         return {"ok": True}
 
     @router.post("/medicines")
-    def save(body: SavedMedicine, dg_session: str | None=Cookie(None)):
+    def save(body: SavedMedicine, dg_session: str | None=Cookie(None), x_record_account: str | None=Header(None)):
         if body.code and body.code not in PRODUCTS:
             raise HTTPException(422, "Unknown catalogue code")
         name = PRODUCTS[body.code]["name"] if body.code else " ".join(body.name.split())
@@ -147,17 +148,17 @@ def routes(connect, read_photo_bytes, prepare_image):
             raise HTTPException(422, "Enter a medicine name")
         with closing(connect()) as db, db:
             row = user(db, dg_session)
-            if not row:
+            if not row or (x_record_account is not None and x_record_account != (os.getenv("DAWAGHAR_DEMO_ID", "judge") if row["demo"] else row["login"])):
                 raise HTTPException(401, "Sign in")
-            db.execute("INSERT OR IGNORE INTO saved_medicines(citizen,identity,code,name,reference) VALUES(?,?,?,?,?)",
+            db.execute("INSERT INTO saved_medicines(citizen,identity,code,name,reference) VALUES(?,?,?,?,?) ON CONFLICT(citizen,identity) DO NOTHING",
                        (row["id"],body.code or body.reference or "text:"+name.casefold(),body.code,name,body.reference))
             return profile(db,row)
 
     @router.delete("/medicines/{item}")
-    def remove(item: int, dg_session: str | None=Cookie(None)):
+    def remove(item: int, dg_session: str | None=Cookie(None), x_record_account: str | None=Header(None)):
         with closing(connect()) as db, db:
             row = user(db, dg_session)
-            if not row:
+            if not row or (x_record_account is not None and x_record_account != (os.getenv("DAWAGHAR_DEMO_ID", "judge") if row["demo"] else row["login"])):
                 raise HTTPException(401, "Sign in")
             db.execute("DELETE FROM saved_medicines WHERE id=? AND citizen=?", (item,row["id"]))
             return profile(db,row)
@@ -171,7 +172,7 @@ def routes(connect, read_photo_bytes, prepare_image):
                 or (body.reference and not reference_by_id(body.reference))):
             raise HTTPException(422, "Unknown catalogue pack")
         with closing(connect()) as db, db:
-            db.execute("BEGIN IMMEDIATE")
+            begin_write(db, "partner:"+token_hash(x_partner))
             shop = account(db,x_partner)
             if not shop["active"] or body.revision != shop["revision"]:
                 raise HTTPException(409, "Reopen your published listing")

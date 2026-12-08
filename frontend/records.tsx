@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState, type FormEvent} from "react";
-import {type T} from "./common";
+import {savePlan, type T} from "./common";
+import {SignIn} from "./account";
 
 type Confirmed = {name:string; code?:string|null; reference?:string|null};
 type Medicine = Confirmed & {
@@ -86,8 +87,7 @@ export function Records(props:Props) {
     {failure?<><p>{t("Could not open your account.","आपका खाता नहीं खुल सका।")}</p><button onClick={()=>setAttempt(n=>n+1)}>{t("Try again","फिर कोशिश करें")}</button></>:
       profile?<><p>{profile.demo?t("Use your own account to save prescriptions.","पर्चे सहेजने के लिए अपना निजी खाता इस्तेमाल करें।"):
         t("Sign in to save a prescription, check your medicine supply, or find a previous record.","पर्चा सहेजने, अपनी दवा का बचा स्टॉक देखने या पुराना पर्चा खोजने के लिए साइन इन करें।")}</p>
-      <a href="/medicines#signin" target="_blank" rel="noopener">{t("Open account in a new tab, then return here","खाता नए टैब में खोलें, फिर यहाँ लौटें")}</a>
-      <p><button onClick={()=>setAttempt(n=>n+1)}>{t("I have signed in","मैंने साइन इन कर लिया है")}</button></p></>:
+      <SignIn t={t} success={()=>setAttempt(n=>n+1)}/></>:
       <p role="status">{t("Opening your records…","आपके पर्चे खुल रहे हैं…")}</p>}</section>;
 }
 
@@ -235,6 +235,10 @@ function SignedRecords({t,username,initialMedicines,initialImage,onAuthChange}:P
         {m.estimate&&<div>{t("Estimated remaining today","आज अनुमानित शेष")} · {m.estimate.remaining_units} {label(units,m.unit,t)}
           {" · "}{m.estimate.days_left} {t("full days","पूरे दिन")}{m.estimate.refill_by&&" · "+t("Refill by","इस तारीख तक फिर लें")+" "+m.estimate.refill_by}</div>}
       </li>)}</ul>
+      <div className="buttonRow"><button className="solid" onClick={()=>{
+        savePlan(p.medicines.map(m=>{const product=m.code||m.reference?.startsWith("in:")?{name:m.name,code:m.code??null,reference:m.reference||undefined}:undefined;
+          return product?{text:m.name,product,quantity:"1",whole:true}:{text:m.name};}));location.assign("/plan");
+      }}>{t("Find pharmacies for this prescription","इस पर्चे की दुकानें खोजें")}</button><a className="action" href="/refills">{t("Open refill tracker","रीफ़िल का हिसाब खोलें")}</a></div>
       <button disabled={busy} onClick={()=>resetForm(fromRecord(p))}>{t("Edit or update stock","बदलें या स्टॉक अपडेट करें")}</button>
       {p.has_image&&<><button disabled={busy} onClick={()=>setPhotoId(photoId===p.id?null:p.id)}>{photoId===p.id?t("Hide photo","तस्वीर छिपाएँ"):t("View photo","तस्वीर देखें")}</button>
         {photoId===p.id&&<figure><img src={base+"/"+p.id+"/image?r="+p.revision} style={{maxWidth:"100%"}} alt={t("Your saved prescription photo","आपके पर्चे की सहेजी गई तस्वीर")}/>

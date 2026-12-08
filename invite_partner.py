@@ -3,7 +3,7 @@ import argparse
 import os
 import secrets
 from contextlib import closing
-import sqlite3
+from storage import connect_database, postgres_url, initialize_postgres
 from pathlib import Path
 from dotenv import load_dotenv
 from partners import digest, invite, setup
@@ -14,10 +14,13 @@ load_dotenv(ROOT/".env",encoding="utf-8-sig")
 
 def connect():
     path=ROOT/(os.getenv("DAWAGHAR_DB") or "pilot.sqlite3")
-    path.parent.mkdir(parents=True,exist_ok=True)
-    return sqlite3.connect(path,timeout=8)
+    if not postgres_url():
+        path.parent.mkdir(parents=True,exist_ok=True)
+    return connect_database(path, postgres_url())
 
 if __name__=="__main__":
+    if postgres_url():
+        initialize_postgres()
     setup(connect)
     parser=argparse.ArgumentParser(description="Issue, recover or revoke a pharmacy edit link on the server")
     action=parser.add_mutually_exclusive_group()

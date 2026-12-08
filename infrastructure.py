@@ -11,6 +11,7 @@ from functools import lru_cache
 
 from fastapi import HTTPException
 from redis import Redis, RedisError
+from storage import begin_write, lock_write
 
 
 @lru_cache(maxsize=1)
@@ -45,15 +46,16 @@ def quota(connect, request, scope, maximum, window=3600):
     if cookie:
         identities.append(("session", cookie))
     with closing(connect()) as db, db:
-        db.execute("BEGIN IMMEDIATE")
+        begin_write(db)
         db.execute("DELETE FROM usage_limits WHERE expires<=?", (now,))
         for kind, identity in identities:
             key = hashlib.sha256(f"{scope}/{kind}/{identity}".encode()).hexdigest()
+            lock_write(db, "quota:"+key)
             row = db.execute("SELECT count,expires FROM usage_limits WHERE identity=?", (key,)).fetchone()
             if row and row["count"] >= maximum:
                 raise HTTPException(429, "Request limit reached", headers={"Retry-After": str(max(1,row["expires"]-now))})
             db.execute("""INSERT INTO usage_limits VALUES(?,1,?) ON CONFLICT(identity)
-                          DO UPDATE SET count=count+1""", (key, now+window))
+                          DO UPDATE SET count=usage_limits.count+1""", (key, now+window))
 
 
 _listeners = defaultdict(set)

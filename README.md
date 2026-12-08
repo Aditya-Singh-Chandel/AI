@@ -22,8 +22,10 @@ For optional Bhashini Hindi voice-clip transcription set `BHASHINI_INFERENCE_KEY
 
 ## Citizen and pharmacy workflows
 
-Start at `/` for English or Hindi search, voice input and reviewed prescription photos. The Gemini control sends the chosen image immediately. The local OCR button allows another reading of the same crop. Review names, strengths and release markers against the original before choosing a pack.
+Start at `/` to type, speak or scan medicine names. Confirm each pack, choose a quantity and enter your pickup PIN. Live comparisons show partner-reported stock and public centre contacts. **Try sample stock** opens a two-medicine exercise. All 1,644 listed UP PINs have three fictional shops generated on demand. Their prices and locations are for demonstration. Real enquiries and district reports use participating pharmacies.
 
+* `/illness` searches bilingual illness and symptom topics and opens official patient guides.
+* `/account` manages sign-in. `/medicines` keeps saved names. `/refills` updates stock counts and estimates days left from existing daily use. A patient can sign in on the prescription screen and continue the current draft.
 * `/guide` groups the reviewed ingredients by use. A named medicine and optional age range narrow the source passages before bilingual embedding search. Each result identifies its publisher and links to the evidence. [Guide coverage and model](docs/knowledge-contract.md)
 * `/records` saves confirmed medicine lines in a signed-in citizen's account. The patient can add an age band, a reason in their own words and stock counts. The service includes each optional photo only on explicit consent. [Account records and refill calculations](docs/patient-records-contract.md)
 
@@ -45,9 +47,17 @@ docker compose ps
 docker compose exec app python invite_partner.py
 ```
 
-Compose also runs an internal Redis cache with a 96 MB memory limit. Native deployments can set `DAWAGHAR_REDIS_URL` to a private redis:// or rediss:// endpoint. Search results and public directory lookups expire. Accounts, quoted inventory, reservations and review crops use SQLite WAL in the persistent volume. Cache failures fall back to the local index. Workers sharing this host can use the same SQLite database. A multi-host write deployment requires a shared transactional database. Room events wake local listeners immediately and reconcile across workers every 12 seconds. Reviews expire after 15 minutes, rehearsal rooms after 24 hours. `DAWAGHAR_OCR_HOURLY_LIMIT` defaults to 30 Gemini calls per IP and reader session.
+Compose also runs an internal Redis cache with a 96 MB memory limit. Native deployments can set `DAWAGHAR_REDIS_URL` to a private redis:// or rediss:// endpoint. Search results and public directory lookups expire. Accounts, quoted inventory, reservations and review crops use SQLite WAL in the persistent volume. Cache failures fall back to the local index. Workers sharing this host can use the same SQLite database. For multiple application hosts, configure the shared PostgreSQL backend below. Room events wake local listeners immediately and reconcile across workers every 12 seconds. Reviews expire after 15 minutes, rehearsal rooms after 24 hours. `DAWAGHAR_OCR_HOURLY_LIMIT` defaults to 30 Gemini calls per IP and reader session.
 
-The health endpoint at `/healthz` reads from SQLite. Native installations use `DAWAGHAR_DB`, which accepts a file path. Compose stores `/data/pilot.sqlite3` in the named volume selected by `DAWAGHAR_VOLUME`. Keep the same volume across releases. A fresh volume starts empty. To migrate an existing native database, take a consistent SQLite backup and restore it into that volume with the app stopped and the database writable by the container's app user. Keep private backups before updates. Removing the volume removes its records. [Docker volume lifecycle](https://docs.docker.com/engine/storage/volumes/)
+The health endpoint at `/healthz` reads from the configured operational database. Native installations use `DAWAGHAR_DB`, which accepts a file path. Compose stores `/data/pilot.sqlite3` in the named volume selected by `DAWAGHAR_VOLUME`. Keep the same volume across releases. A fresh volume starts empty. To migrate an existing native database, take a consistent SQLite backup and restore it into that volume with the app stopped and the database writable by the container's app user. Keep private backups before updates. Removing the volume removes its records. [Docker volume lifecycle](https://docs.docker.com/engine/storage/volumes/)
+
+### PostgreSQL deployments
+
+Set **DAWAGHAR_DATABASE_URL** in the private `.env` to a PostgreSQL connection URL, for example `postgresql://USER:PASSWORD@HOST:5432/DBNAME?sslmode=verify-full`. Point it at a database where the application role can create and own the `dawaghar` schema, and configure the provider's CA for TLS. Size the provider's connection limit for the worker count times `DAWAGHAR_DB_POOL_SIZE` (default 8). All operational tables, including account records, stock, photos, holds and quotas use this database. The shipped read-only medicine index and public guide embeddings remain available locally.
+
+For an existing SQLite installation, stop application writers, take a consistent backup and configure the destination URL. From the repository root, run `python migrate_storage.py --from-sqlite PATH_TO_BACKUP` with the project environment. The importer takes a consistent read, checks columns and row counts, preserves IDs and sequence positions, and commits all rows together. A nonempty destination is refused. Start the app on the destination and verify an existing account, its records and a partner listing before allowing writes. Keep the backup. A rollback after new writes requires reconciliation.
+
+[Citizen journey and example-stock contract](docs/CITIZEN_JOURNEY.md)
 
 ## Develop and verify
 

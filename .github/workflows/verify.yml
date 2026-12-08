@@ -25,3 +25,4 @@ jobs:
       - run: python tests/verify.py
       - run: git diff --exit-code -- web/trip.js web/finder.js
       - run: python tests/verify_deployment.py
+      - run: python tests/verify_postgres.py

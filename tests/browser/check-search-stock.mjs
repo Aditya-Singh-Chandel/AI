@@ -60,7 +60,7 @@ try {
   await page.getByRole("button",{name:/Pack.*#264/}).click();
   await page.getByRole("button",{name:"Save to my medicines"}).click();
   await page.getByRole("button",{name:"Saved to my medicines"}).waitFor();
-  await page.getByRole("button",{name:"Add to trip comparison"}).click();
+  await page.getByRole("button",{name:/Find pharmacies for this medicine/}).click();
   await page.waitForURL("**/plan");
   const draft=await page.evaluate(()=>JSON.parse(sessionStorage.getItem("dg.plan")));
   assert.deepEqual(draft.map(l=>l.product?.code),["23","264"]);
@@ -68,7 +68,7 @@ try {
 
   await post("/citizen-api/register",{username:"audit-"+randomUUID(),password:randomUUID()});
   await page.goto(base+"/");
-  await page.getByRole("link",{name:"Account & refills"}).waitFor();
+  await page.getByRole("link",{name:"Account",exact:true}).waitFor();
   await search.fill("264");
   await page.getByRole("button",{name:/Pack.*#264/}).click();
   await page.getByRole("button",{name:"Save to my medicines"}).click();
@@ -77,12 +77,13 @@ try {
   await post("/citizen-api/medicines",{code:"327",name:"Published bottle"});
   await page.goto(base+"/medicines");
   const bottle=page.locator("article").filter({hasText:"Phenytoin Tablets IP 100 mg"});
+  await bottle.getByText("Estimate pack cost").click();
   await bottle.getByRole("spinbutton").fill("101");
   await bottle.getByText(/2 whole packs at PMBI MRP/).waitFor();
   await post("/citizen-api/logout",{});
   await page.evaluate(()=>sessionStorage.setItem("dawaghar.visitMedicines","null"));
   await page.reload();
-  await page.getByText("Save medicines from a search result.").waitFor();
+  await page.getByText(/Your list is empty/).waitFor();
 
   await page.goto(base+"/shortages.html");
   await page.locator("#kind").selectOption("CHC");

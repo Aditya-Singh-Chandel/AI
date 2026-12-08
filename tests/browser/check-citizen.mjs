@@ -60,12 +60,12 @@ try{
   await page.getByLabel("What care do you need?").selectOption("hospital");await page.getByLabel("Is the patient aged 70 or above?").selectOption("yes");
   await page.getByRole("link",{name:/Vaya Vandana/}).waitFor();
   await page.goto(base+"/medicines");
-  await page.locator("summary").first().click();await page.getByRole("button",{name:"Register",exact:true}).click();
+  await page.getByRole("link",{name:"Sign in to keep my list"}).click();await page.getByRole("button",{name:"Register",exact:true}).click();
   await page.getByLabel("Account ID").fill("refill-fixture");await page.getByLabel(/Password/).fill("training-password");
-  await page.getByRole("button",{name:"Create account"}).click();await page.getByRole("button",{name:"Sign out"}).waitFor();
+  await page.getByRole("button",{name:"Create account"}).click();await page.getByRole("link",{name:"Account",exact:true}).waitFor();
   await page.goto(base+"/");await page.locator("#medicineQuery").fill("266");await page.locator(".medicineRow").filter({hasText:"#266"}).first().click();
   await page.getByRole("button",{name:"Save to my medicines",exact:true}).click();await page.getByText("Saved to your account.").waitFor();
-  await page.goto(base+"/medicines");await page.getByLabel("Units needed for your next 30 days").fill("30");await page.getByText(/₹27.24/).waitFor();
+  await page.goto(base+"/medicines");await page.getByText("Estimate pack cost").click();await page.getByLabel("Units needed for your next 30 days").fill("30");await page.getByText(/₹27.24/).waitFor();
 
   await page.goto(base+"/directory");await page.evaluate(()=>navigator.serviceWorker.ready);await context.setOffline(true);await page.reload();
   await page.getByLabel("UP PIN code").fill("221001");await page.getByRole("button",{name:"Find centres"}).click();

@@ -54,7 +54,7 @@ function PickupSlip({ quote, plan, travel, remaining, t, partial }: {
       t(line.presentation, line.presentation_hi) + " · " + line.units + " " + t("requested", "चाहिए") + " · " + line.packs + " × " + (line.pack||"—") + " " + t("units/pack", "इकाई/पैक") + " · " + rupees(line.amount)
     ] : [])
   }));
-  const note = quote.source==="partners" ? t("Partner-reported prices. Confirm before travel.","दुकान की बताई कीमत। जाने से पहले पुष्टि करें।") : t("Demo stock and prices. Confirm before leaving.", "डेमो स्टॉक और कीमतें। निकलने से पहले पुष्टि करें।");
+  const note = quote.source==="partners" ? t("Partner-reported prices. Confirm before travel.","दुकान की बताई कीमत। जाने से पहले पुष्टि करें।") : t("Fictional pharmacies, stock and prices. For demonstration only.", "काल्पनिक दुकानें, स्टॉक और कीमतें। केवल उदाहरण के लिए।");
   const total = t("Medicines + travel", "दवाएँ + किराया") + " · " + rupees(plan.total) + " + " + rupees(travel) + " = " + rupees(plan.total + travel);
   const balance = remaining === null ? "" : rupees(Math.abs(remaining)) + " " + (remaining < 0 ? t("over budget", "बजट से अधिक") : t("left in budget", "बजट में शेष"));
   const lines = ["DawaGhar · " + title, stamp + " IST", note, scope, ...groups.flatMap(group => ["", group.shop, ...group.rows]), "", total, balance];

@@ -36,7 +36,12 @@ def server(directory, environment):
                 time.sleep(0.2)
             raise RuntimeError("Server did not become ready within one minute")
         finally:
-            process.terminate()
+            if os.name == "nt" and process.poll() is None:
+                # A Windows venv launcher can own a second interpreter which holds the log open.
+                subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                               capture_output=True, timeout=12, check=False)
+            elif process.poll() is None:
+                process.terminate()
             process.wait(timeout=15)
 
 
@@ -97,7 +102,7 @@ def run():
                 env["DAWAGHAR_TEST_INVITE"] = invitation.strip().split("#")[-1]
                 check("node", f"tests/browser/check-{suite}.mjs")
             del env["DAWAGHAR_TEST_INVITE"]
-            for suite in ("handwriting", "presentation", "confidence", "offline", "layout"):
+            for suite in ("handwriting", "presentation", "confidence", "offline", "layout", "journey", "records", "care-navigation", "knowledge", "prescription-lines"):
                 check("node", f"tests/browser/check-{suite}.mjs")
         if args.live or args.cloud or args.cloud_handwriting:
             provider_env = env.copy()

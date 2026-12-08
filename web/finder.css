@@ -78,5 +78,114 @@
 .recordsPage summary {cursor:pointer}
 .recordsPage button {margin:.25rem .5rem .25rem 0}
 .recordsPage article,.recordsPage li {overflow-wrap:anywhere}
-.careLinks{display:flex;flex-wrap:wrap;gap:.5rem 1.25rem;padding:1rem 0}
-.careLinks a{display:inline-flex;align-items:center;min-height:44px;color:var(--forest,#155742);font-weight:600;text-underline-offset:.22em}
+.citizenFinder {
+  --forest:#174c40; --deep:#103b32; --ink:#182e29; --muted:#506760; --paper:#f7f8f5; --line:#d6dfd9;
+  background:var(--paper); color:var(--ink); font-family:"Segoe UI","Nirmala UI",Arial,sans-serif;
+}
+.citizenFinder a {color:var(--forest);text-underline-offset:3px}
+.skipLink {position:absolute;left:1rem;top:-6rem;padding:.65rem 1rem;background:white;z-index:10}
+.skipLink:focus {top:.5rem}
+.mast {background:white;border-bottom:1px solid var(--line)}
+.finderBar,.sectionNav,.finderMain,.finderFoot {width:min(1140px,calc(100% - 48px));margin-inline:auto}
+.finderBar {display:flex;align-items:center;justify-content:space-between;min-height:75px;gap:22px;border:0}
+.finderBar .brand {color:var(--deep);font-family:Georgia,"Nirmala UI",serif;letter-spacing:-.045em;white-space:nowrap}
+.finderBar .cross {border-radius:12px 12px 12px 3px;background:var(--deep);color:#d8efad}
+.primaryNav,.sectionNav,.headerActions,.finderFoot nav {display:flex;gap:8px;align-items:center}
+.primaryNav a,.accountLink,.sectionNav a,.finderFoot nav a {display:inline-flex;align-items:center;text-decoration:none}
+.primaryNav a,.sectionNav a {min-height:44px;padding:8px 14px;color:var(--muted);font-weight:600}
+.primaryNav a {border-radius:8px}
+.primaryNav a[aria-current],.primaryNav a:hover {color:var(--deep);background:#eaf2e9}
+.headerActions .lang,.accountLink {min-height:44px;padding:8px 15px;font-weight:650;border-radius:8px}
+.headerActions .lang {border:1px solid var(--line);background:white}
+.headerActions .accountLink,.citizenFinder .solid {background:var(--deep);color:white;border-color:var(--deep)}
+.sectionNav {border-bottom:1px solid var(--line);gap:14px;flex-wrap:wrap}
+.sectionNav a {font-size:.95rem;padding:10px 3px;border-bottom:3px solid transparent}
+.sectionNav a[aria-current=page] {color:var(--deep);border-color:var(--forest)}
+.finderMain {padding-block:22px 40px;min-height:70vh}
+.journeySteps {display:flex;margin:0 0 18px;padding:0;list-style:none;flex-wrap:wrap;gap:7px 20px}
+.journeySteps li {display:flex;align-items:center;gap:7px;color:var(--muted);font-size:.9rem}
+.journeySteps li span {border:1px solid #b8c8bf;border-radius:100%;width:25px;height:25px;display:grid;place-items:center;font-size:.8rem;font-weight:700}
+.journeySteps [aria-current=step] {font-weight:700;color:var(--deep)}
+.journeySteps [aria-current=step] span,.journeySteps .done span {background:var(--forest);color:white;border-color:var(--forest)}
+.searchCard {display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);padding:0;overflow:hidden;background:var(--deep);border-radius:18px}
+.searchContent {min-width:0;align-self:center;padding:clamp(25px,4vw,55px)}
+.searchCard h1 {font:500 clamp(2.2rem,4.6vw,3.95rem)/1.05 Georgia,"Nirmala UI",serif;max-width:13em;margin:0;letter-spacing:-.045em}
+.searchCard p {margin:1rem 0 1.5rem;max-width:39em;color:#e2eee6;font-size:1.03rem}
+.finderPhoto {min-height:300px;background:#c5cfc0 url("/pharmacy-counter.webp") center 43%/cover no-repeat}
+.searchCard.compact {grid-template-columns:1fr}
+.searchCard.compact .finderPhoto {display:none}
+.searchCard.compact .searchContent {padding:20px clamp(18px,3vw,34px)}
+.searchCard.compact h1 {font-size:1.8rem}
+.searchCard.compact p {margin:.5rem 0 1rem}
+.medicineInput {padding:4px 6px 4px 15px;gap:11px;max-width:710px}
+.medicineInput input {height:48px;width:0;font-size:1rem;color:var(--ink)}
+.inputOptions,.buttonRow,.nextAction {display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.inputOptions {margin-top:12px}
+.searchCard .inputOptions button {margin:0;background:transparent;color:#fff;border:1px solid #88aa99}
+.inputOptions small,.inputOptions details {flex-basis:100%}
+.homeResources,.quickTasks,.topicGrid {display:grid;gap:14px}
+.homeResources {margin-top:18px}
+.sampleInvite {display:flex;align-items:center;justify-content:space-between;gap:18px;background:#edf3e6;border:1px solid #d5e1c8;border-radius:12px;padding:20px 25px}
+.sampleInvite h2,.quickTasks strong {color:var(--deep);font-size:1.16rem;line-height:1.45;margin:0}
+.sampleInvite p {margin:.25rem 0 0;color:var(--muted)}
+.sampleInvite .action {flex-shrink:0}
+.quickTasks,.topicGrid {grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.quickTasks a,.topic {display:grid;align-content:start;gap:.35rem;padding:18px 22px;background:white;border:1px solid var(--line);border-radius:12px;text-decoration:none}
+.quickTasks a:hover,.topic:hover {border-color:#67907d;background:#f3f8f3}
+.quickTasks span,.topic small,.nextAction small {font-size:.9rem;color:var(--muted)}
+.finderPanel {margin:0 0 18px;background:white;border-color:var(--line);padding:clamp(18px,3vw,32px)}
+.searchCard+.finderPanel,.finderPanel+.finderPanel,.finderPanel.rxQueue {margin-top:16px}
+.finderMain>.finderPanel:not(.planPanel):not(.resultsPanel) {max-width:920px;margin-inline:auto}
+.finderPanel h1,.finderPanel>h2:first-child {font:500 clamp(1.8rem,3.2vw,2.7rem)/1.2 Georgia,"Nirmala UI",serif;color:var(--deep);letter-spacing:-.025em;margin:0 0 .6rem}
+.citizenFinder :is(input:not([type=checkbox],[type=radio],[type=range]),select,textarea):not(.medicineInput input) {min-height:44px;padding:9px 12px;border:1px solid #91a79c;border-radius:7px;font:inherit;color:var(--ink);background:white}
+.finderPanel input:not([type=checkbox],[type=radio]),.finderPanel select,.authForm,.libraryPage>label {width:100%;max-width:38rem}
+.finderPanel .lineControls input {width:9em}
+.finderPanel fieldset {min-width:0;border:1px solid var(--line);border-radius:8px;padding:14px}
+.finderPanel legend {font-weight:650;padding:0 .35rem}
+.buttonRow,.nextAction,.topicGrid,.quietLink {margin-block:.8rem}
+.nextAction {padding-block:10px}
+.nextAction .solid,.sampleInvite .action {font-weight:700}
+.finderPanel .basketLine {padding-block:1rem}
+.finderPanel .basketLine h3,.shopOffer p {margin:.4rem 0}
+.locationForm {border-top:1px solid var(--line);padding-top:1rem}
+.sourceSwitch {display:flex;gap:.3rem 1.4rem;flex-wrap:wrap;margin-block:12px}
+.sourceSwitch label {display:flex;align-items:center;gap:8px;margin:0;min-height:40px}
+.sourceSwitch input {accent-color:var(--forest);width:17px;height:17px}
+.sampleNote,.emptyState {background:#f5f1e3;border:1px solid #dacfaa;color:#4c472e;border-radius:9px;padding:12px 16px}
+.emptyState {background:#f0f5ee;border-color:var(--line);margin-top:16px}
+.shopOffer {border:1px solid var(--line);border-radius:9px;padding:14px 16px}
+.offerTop {display:flex;align-items:baseline;justify-content:space-between;gap:1rem}
+.offerTop b {font-variant-numeric:tabular-nums;color:var(--forest)}
+.shopOffer small,.quoteSummary {color:var(--muted)}
+.finderFoot {color:var(--muted);border-top:1px solid var(--line);padding:14px 0 30px;display:flex;align-items:center;flex-wrap:wrap}
+.finderFoot>span {font:700 1.2rem Georgia,serif;color:var(--deep)}
+.finderFoot nav {gap:12px 18px;flex-wrap:wrap}
+.finderFoot nav a {min-height:44px}
+:lang(hi) .searchCard h1,:lang(hi) .finderPanel h1,:lang(hi) .finderPanel>h2:first-child {line-height:1.36;letter-spacing:0}
+@media (max-width:800px) {
+  .finderBar {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:10px 0 0}
+  .primaryNav {grid-row:2;grid-column:1/-1;padding-block:3px}
+  .headerActions {grid-row:1;grid-column:2}
+  .finderPhoto {min-height:240px}
+}
+@media (max-width:640px) {
+  .finderBar,.sectionNav,.finderMain,.finderFoot {width:calc(100% - 28px)}
+  .finderMain {padding-top:15px}
+  .headerActions .lang,.headerActions .accountLink {padding:7px 10px}
+  .primaryNav,.sectionNav {gap:4px 9px}
+  .primaryNav a,.sectionNav a {font-size:.88rem;padding-inline:4px}
+  .journeySteps {gap:6px 10px;margin-bottom:12px}
+  .journeySteps li {font-size:.77rem;gap:4px}
+  .journeySteps li span {width:20px;height:20px}
+  .searchCard {display:block}
+  .finderPhoto {display:none}
+  .searchContent {padding:25px 18px}
+  .searchCard h1 {font-size:2.45rem}
+  .medicineInput {padding-left:9px;gap:7px}
+  .medicineInput .solid {padding-inline:10px}
+  .inputOptions {gap:7px}
+  .inputOptions button {font-size:.93rem;padding-inline:10px}
+  .sampleInvite {align-items:flex-start;flex-direction:column;gap:10px;padding:17px}
+  .quickTasks {gap:8px}
+  .quickTasks a {padding:13px 17px}
+}

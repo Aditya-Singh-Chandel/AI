@@ -11,7 +11,7 @@ import mimetypes
 import os
 import secrets
 import shutil
-import sqlite3
+from storage import connect_database, initialize_postgres, postgres_url, begin_write
 import subprocess
 import time
 import wave
@@ -31,10 +31,15 @@ from pydantic import BaseModel, Field
 ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env", encoding="utf-8-sig")
 DB = ROOT / (os.getenv("DAWAGHAR_DB") or "pilot.sqlite3")
-DB.parent.mkdir(parents=True, exist_ok=True)
+DATABASE_URL = postgres_url()
+if DATABASE_URL:
+    initialize_postgres()
+else:
+    DB.parent.mkdir(parents=True, exist_ok=True)
 def cleanup():
     with closing(connect()) as db, db:
-        db.execute("PRAGMA secure_delete=ON")
+        if not DATABASE_URL:
+            db.execute("PRAGMA secure_delete=ON")
         db.execute("DELETE FROM line_reviews WHERE expires<=?",(time.time(),))
         db.execute("DELETE FROM partner_requests WHERE expires<=?",(time.time(),))
         db.execute("DELETE FROM partner_stock_reports WHERE answered<?",(time.time()-168*3600,))
@@ -65,32 +70,30 @@ SHOPS = ["Gomti Care", "Neighbourhood Kendra", "Vikas Pharmacy"]
 DISTANCES = [0.6, 1.4, 2.2]
 
 def connect():
-    db = sqlite3.connect(DB, timeout=8)
-    db.row_factory = sqlite3.Row
-    return db
+    return connect_database(DB, DATABASE_URL)
 
-with closing(connect()) as db:
-    db.executescript("""
-    PRAGMA journal_mode=WAL;
-    PRAGMA secure_delete=ON;
-    CREATE TABLE IF NOT EXISTS usage_limits(identity TEXT PRIMARY KEY,count INTEGER,expires INTEGER);
-    CREATE INDEX IF NOT EXISTS usage_expiry ON usage_limits(expires);
-    CREATE TABLE IF NOT EXISTS rooms(id TEXT PRIMARY KEY, token TEXT, revision INTEGER DEFAULT 0);
-    CREATE TABLE IF NOT EXISTS stock(room TEXT,shop INTEGER,product INTEGER,pack INTEGER,price INTEGER,
-      packs INTEGER,observed REAL,PRIMARY KEY(room,shop,product));
-    CREATE TABLE IF NOT EXISTS checks(id INTEGER PRIMARY KEY,room TEXT,shop INTEGER,product INTEGER,
-      units INTEGER,created REAL,status TEXT DEFAULT 'pending');
-    CREATE TABLE IF NOT EXISTS stock_reports(check_id INTEGER PRIMARY KEY,room TEXT,shop INTEGER,
-      product INTEGER,available INTEGER,answered REAL);
-    CREATE INDEX IF NOT EXISTS stock_reports_window ON stock_reports(room,answered);
-    """)
+if not postgres_url():
+    with closing(connect()) as db:
+        db.executescript("""
+        PRAGMA journal_mode=WAL;
+        PRAGMA secure_delete=ON;
+        CREATE TABLE IF NOT EXISTS usage_limits(identity TEXT PRIMARY KEY,count INTEGER,expires INTEGER);
+        CREATE INDEX IF NOT EXISTS usage_expiry ON usage_limits(expires);
+        CREATE TABLE IF NOT EXISTS rooms(id TEXT PRIMARY KEY, token TEXT, revision INTEGER DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS stock(room TEXT,shop INTEGER,product INTEGER,pack INTEGER,price INTEGER,
+          packs INTEGER,observed REAL,PRIMARY KEY(room,shop,product));
+        CREATE TABLE IF NOT EXISTS checks(id INTEGER PRIMARY KEY,room TEXT,shop INTEGER,product INTEGER,
+          units INTEGER,created REAL,status TEXT DEFAULT 'pending');
+        CREATE TABLE IF NOT EXISTS stock_reports(check_id INTEGER PRIMARY KEY,room TEXT,shop INTEGER,
+          product INTEGER,available INTEGER,answered REAL);
+        CREATE INDEX IF NOT EXISTS stock_reports_window ON stock_reports(room,answered);
+        """)
 
-    db.execute("BEGIN IMMEDIATE")
-    if "expires" not in {r[1] for r in db.execute("PRAGMA table_info(rooms)")}:
-        db.execute("ALTER TABLE rooms ADD COLUMN expires REAL")
-        db.execute("UPDATE rooms SET expires=?", (time.time()+86400,))
-    db.commit()
-
+        db.execute("BEGIN IMMEDIATE")
+        if "expires" not in {r[1] for r in db.execute("PRAGMA table_info(rooms)")}:
+            db.execute("ALTER TABLE rooms ADD COLUMN expires REAL")
+            db.execute("UPDATE rooms SET expires=?", (time.time()+86400,))
+        db.commit()
 
 def purge_rooms(db):
     for table in ("stock", "checks", "stock_reports", "line_reviews"):
@@ -200,15 +203,15 @@ def ask(room:str, item:Check, x_rehearsal_key:str=Header(default="")):
     if use_wa and (not messaging.configured() or not secrets.compare_digest(x_rehearsal_key,os.environ["WA_REHEARSAL_KEY"]) or item.shop!=0):
         raise HTTPException(403,"Test handset unavailable")
     with closing(connect()) as db, db:
-        db.execute("BEGIN IMMEDIATE")
+        begin_write(db, "room:"+room)
         room_exists(db,room)
         existing = db.execute("SELECT id FROM checks WHERE room=? AND shop=? AND product=? AND created>? ORDER BY id DESC LIMIT 1",
                               (room,item.shop,item.product,time.time()-7200)).fetchone()
         if existing:
             return {"sent":False}
-        cursor=db.execute("INSERT INTO checks(room,shop,product,units,created) VALUES(?,?,?,?,?)",
+        cursor=db.execute("INSERT INTO checks(room,shop,product,units,created) VALUES(?,?,?,?,?) RETURNING id",
                    (room,item.shop,item.product,item.units,time.time()))
-        check_id=cursor.lastrowid
+        check_id=cursor.fetchone()[0]
         stock=db.execute("SELECT pack,price FROM stock WHERE room=? AND shop=? AND product=?",(room,item.shop,item.product)).fetchone()
         db.execute("UPDATE rooms SET revision=revision+1 WHERE id=?", (room,))
     wake(room)
@@ -236,7 +239,7 @@ class Reply(BaseModel):
 @app.post("/api/{room}/reply/{check}")
 def reply(room:str, check:int, answer:Reply,x_operator:str=Header(default="")):
     with closing(connect()) as db,db:
-        db.execute("BEGIN IMMEDIATE")
+        begin_write(db, "room:"+room)
         authorize(db,room,x_operator)
         row=db.execute("SELECT * FROM checks WHERE room=? AND id=?", (room,check)).fetchone()
         if row is None: raise HTTPException(404)
@@ -266,7 +269,7 @@ def shortages(room:str="", district:str="Lucknow", window_hours:int=24):
         recent=db.execute("""SELECT shop,product,available,answered FROM (
             SELECT *,ROW_NUMBER() OVER(PARTITION BY shop,product ORDER BY answered DESC,check_id DESC) AS position
             FROM stock_reports WHERE room=? AND answered BETWEEN ? AND ?)
-            WHERE position=1""",(room,end-window_hours*3600,end)).fetchall()
+            AS ranked WHERE position=1""",(room,end-window_hours*3600,end)).fetchall()
     demo_facilities = ("Private","Jan Aushadhi","Private")
     types = {kind:{i for i,label in enumerate(demo_facilities) if label==kind} for kind in ("Private","Jan Aushadhi","PHC")}
     rows=[]
@@ -401,8 +404,8 @@ async def read_hindi_voice(request:Request):
 from rx_lines import medicine_lines
 
 
-def prescription_result(entries, empty_detail="No legible text"):
-    lines = medicine_lines(entries)
+def prescription_result(entries, empty_detail="No legible text", *, local_ocr=False):
+    lines = medicine_lines(entries, local_ocr=local_ocr)
     if not lines:
         raise HTTPException(422, empty_detail)
     text = "\n".join(line["text"] for line in lines)
@@ -451,7 +454,7 @@ async def transcribe(request, cloud, top=0, bottom=100, enhance=False, shelf=Fal
             if not text: raise HTTPException(422,"No legible text")
             if shelf:
                 return {"text": text[:1500]}
-            return await asyncio.to_thread(prescription_result, [{"text":text, "confidence":"unrated"}])
+            return await asyncio.to_thread(prescription_result, [{"text":text, "confidence":"unrated"}], local_ocr=True)
         except (OSError, subprocess.SubprocessError):
             raise HTTPException(503,"Local OCR unavailable")
     if not key: raise HTTPException(503,"Cloud reader unavailable")
@@ -654,6 +657,9 @@ def guide_search(body: GuideSearch):
         raise HTTPException(422, str(exc)) from exc
 
 
+@app.get("/account",include_in_schema=False)
+@app.get("/refills",include_in_schema=False)
+@app.get("/illness",include_in_schema=False)
 @app.get("/records",include_in_schema=False)
 @app.get("/guide",include_in_schema=False)
 @app.get("/plan",include_in_schema=False)
@@ -663,7 +669,7 @@ def guide_search(body: GuideSearch):
 @app.get("/", include_in_schema=False)
 def landing(request: Request):
     tools = {"scan", "desk", "public", "example"}
-    filename = "workspace.html" if tools.intersection(request.query_params) else "index.html"
+    filename = "workspace.html" if request.url.path == "/" and tools.intersection(request.query_params) else "index.html"
     return FileResponse(ROOT / "web" / filename)
 
 

@@ -56,7 +56,12 @@ def discounted_price(price, discount):
     return max(1, (price * (100 - discount) + 50) // 100)
 
 
+from storage import begin_write, postgres_url
+
+
 def setup(connect):
+    if postgres_url():
+        return
     with closing(connect()) as db:
         db.executescript("""
         CREATE TABLE IF NOT EXISTS partners(
@@ -107,7 +112,7 @@ def parse_inventory(value, catalog):
 def partner_rows(connect, pin):
     with closing(connect()) as db:
         return db.execute("""SELECT p.id,p.name,p.address,p.phone,p.latitude,p.longitude,
-                                  s.product,s.pack,s.packs,MAX(1,(s.price*(100-p.discount)+50)/100) AS price,s.observed
+                                  s.product,s.pack,s.packs,(CASE WHEN (s.price*(100-p.discount)+50)/100<1 THEN 1 ELSE (s.price*(100-p.discount)+50)/100 END) AS price,s.observed
                            FROM partners p LEFT JOIN partner_stock s ON s.shop=p.id
                            WHERE p.pin=? AND p.active=1 ORDER BY p.id""",(pin,)).fetchall()
 
@@ -212,13 +217,13 @@ def routes(connect, catalog):
             row = account(db, x_partner)
             db.execute("""UPDATE partners SET name=?,address=?,pin=?,phone=?,latitude=?,longitude=?,active=?,discount=?,facility_kind=?,whatsapp=?,district=?
                           WHERE id=?""",(profile.name.strip(),profile.address.strip(),profile.pin,profile.phone,
-                                         profile.latitude,profile.longitude,profile.opted_in,profile.discount,profile.facility_kind,profile.whatsapp,profile.district or None,row["id"]))
+                                         profile.latitude,profile.longitude,int(profile.opted_in),profile.discount,profile.facility_kind,int(profile.whatsapp),profile.district or None,row["id"]))
         return {"saved": True}
 
     @router.post("/inventory")
     def inventory(upload: Upload, x_partner: str = Header(default="")):
         with closing(connect()) as db, db:
-            db.execute("BEGIN IMMEDIATE")
+            begin_write(db, "partner:"+digest(x_partner))
             row = account(db, x_partner)
             if not row["active"]: raise HTTPException(409,"Publish your pharmacy profile first")
             if row["revision"] != upload.revision: raise HTTPException(409,"Inventory changed. Reopen the desk before confirming.")
@@ -229,7 +234,7 @@ def routes(connect, catalog):
                 return {"saved":count,"revision":upload.revision+1}
             rows = parse_inventory(upload.csv_text, catalog)
             now = time.time()
-            db.executemany("INSERT OR REPLACE INTO partner_stock VALUES(?,?,?,?,?,?)",
+            db.executemany("INSERT INTO partner_stock VALUES(?,?,?,?,?,?) ON CONFLICT(shop,product) DO UPDATE SET pack=excluded.pack,packs=excluded.packs,price=excluded.price,observed=excluded.observed",
                            [(row["id"],*item,now) for item in rows])
             db.execute("UPDATE partners SET revision=revision+1 WHERE id=?", (row["id"],))
         return {"saved":len(rows), "revision":upload.revision+1}
@@ -243,7 +248,7 @@ def routes(connect, catalog):
             raise HTTPException(422,"Invalid location")
         with closing(connect()) as db:
             rows=db.execute("""SELECT p.name,p.address,p.phone,p.latitude,p.longitude,
-                                      s.pack,s.packs,CASE WHEN s.price IS NOT NULL THEN MAX(1,(s.price*(100-p.discount)+50)/100) END AS price,s.observed FROM partners p
+                                      s.pack,s.packs,CASE WHEN s.price IS NOT NULL THEN (CASE WHEN (s.price*(100-p.discount)+50)/100<1 THEN 1 ELSE (s.price*(100-p.discount)+50)/100 END) END AS price,s.observed FROM partners p
                                LEFT JOIN partner_stock s ON s.shop=p.id AND s.product=?
                                WHERE p.active=1 AND p.pin=?""",(product,pin)).fetchall()
         offers=[]

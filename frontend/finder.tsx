@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { Planner } from "./planner";
-import { Account } from "./account";
+import {Account, SavedMedicines, type Profile} from "./account";
+import {Refills} from "./refills";
+import {Illness} from "./illness";
+import {SiteNavigation, SiteFooter, Steps} from "./navigation";
 import { Records } from "./records";
 import { Knowledge } from "./knowledge";
 import { Programmes,DirectoryPage } from "./programmes";
@@ -24,7 +27,7 @@ function searchableLine(s:string){
 }
 type Shop = {above_published_mrp?:boolean;km?:number|null;name: string; address: string; phone: string | null; sample?: boolean; price: number | null; observed: number | null; status: "available" | "sold_out" | "unconfirmed"};
 type T = (en: string, hi: string) => string;
-type Profile={username:string|null;medicines:Product[]};
+
 function lookupQuery(line:string) {
   return normalizePackText(stripDirections(searchableLine(line)));
 }
@@ -136,27 +139,50 @@ function Availability({product,t,lines}:{product:Product;t:T;lines:string[]}){
       <p>{s.status==="available"?t("Reported available","उपलब्ध बताया गया")+" · ₹"+((s.price??0)/100).toLocaleString("en-IN")+t(" per pack"," प्रति पैक"):s.status==="sold_out"?t("Reported sold out","स्टॉक समाप्त बताया गया"):t("Call to confirm stock and price","स्टॉक और कीमत की पुष्टि के लिए फ़ोन करें")}</p>
       {s.above_published_mrp&&<p>{t("Reported price exceeds the published PMBI MRP. Check the printed pack.","बताई कीमत प्रकाशित पीएमबीआई एमआरपी से अधिक है। पैक पर छपी कीमत जाँचें।")}</p>}
       {s.observed && <small>{t("Shop report","दुकान की रिपोर्ट")} · {new Date(s.observed*1000).toLocaleString()}</small>} {s.phone && <a href={"tel:"+s.phone}>{t("Call","फ़ोन करें")}</a>}</article>):
-      <p>{t("No current partner stock report for this PIN.","इस पिन में सहभागी दुकान से स्टॉक की ताज़ा रिपोर्ट नहीं मिली।")}</p>)}</div>
+      <p>{t("No current partner stock report for this PIN.","इस पिन में सहभागी दुकान से स्टॉक की ताज़ा रिपोर्ट नहीं मिली।")}</p>)}
+      {shops&&!shops.some(s=>s.status==="available")&&identity(product)&&!product.reference?.startsWith("rx:")&&!product.retired&&
+        <button onClick={()=>{savePlan([{text:product.name,product,quantity:"1",whole:true}]);location.assign("/plan?source=sample&pin="+checkedPin);}}>
+          {t("Compare example pharmacies for this PIN","इस पिन की उदाहरण दुकानों की तुलना करें")}</button>}</div>
     {checkedPin&&<KendraDirectory key={checkedPin} pin={checkedPin} t={t} lines={lines}/>}
   </div><div className="locationTools"><button type="button" onClick={()=>navigator.geolocation?.getCurrentPosition(p=>{setOrigin({latitude:String(p.coords.latitude),longitude:String(p.coords.longitude)});setLocationMessage(t("GPS ready. Check pharmacies again.","जीपीएस जुड़ा। दुकानें फिर जाँचें।"));},()=>setLocationMessage(t("Using PIN location.","पिन का स्थान इस्तेमाल होगा।")))}>{t("Use GPS","जीपीएस इस्तेमाल करें")}</button><small>{locationMessage}</small></div></>;
 }
 
 function Finder(){
   const [hi,setHi]=useState(localStorage.lang==="hi"), t:T=(en,hn)=>hi?hn:en;
-  const [products,setProducts]=useState<Product[]>([]),[loadError,setLoadError]=useState(false);
+  const [page,setPage]=useState(location.pathname);
+  const [products,setProducts]=useState<Product[]>([]),[loadError,setLoadError]=useState(false),[catalogueAttempt,setCatalogueAttempt]=useState(0);
+  const needsPacks=["/","/index.html","/plan","/medicines"].includes(page);
   const [query,setQuery]=useState(""), [limit,setLimit]=useState(8), [selected,setSelected]=useState<Product|null>(null);
   const [medicines,setMedicines]=useState<Product[]>(visitMedicines);
   const [account,setAccount]=useState<Profile|null>(null);
   const accountName=account?.username;
-  useEffect(()=>{api<Profile>("/citizen-api/me").then(setAccount).catch(()=>{});},[]);
-  const [modal,setModal]=useState<"list"|"photo"|null>(null);
+  const [accountError,setAccountError]=useState(false),[retryAccount,setRetryAccount]=useState(0);
+  useEffect(()=>{
+    let active=true,seq=0;
+    function refresh(){
+      const index=++seq;
+      api<Profile>("/citizen-api/me").then(p=>{if(active&&index===seq){setAccount(p);setAccountError(false);}})
+        .catch(()=>{if(active&&index===seq){setAccount(null);setAccountError(true);}});
+    }
+    refresh();
+    const channel="BroadcastChannel" in window?new BroadcastChannel("dawaghar-citizen-session"):null;
+    if(channel)channel.onmessage=refresh;
+    window.addEventListener("dawaghar-session",refresh);window.addEventListener("focus",refresh);window.addEventListener("pageshow",refresh);
+    return ()=>{active=false;channel?.close();window.removeEventListener("dawaghar-session",refresh);window.removeEventListener("focus",refresh);window.removeEventListener("pageshow",refresh);};
+  },[retryAccount]);
+  const [modal,setModal]=useState<"photo"|null>(null);
   const search=useRef<HTMLInputElement>(null);
   useEffect(()=>{
     try{sessionStorage.setItem(visitKey,JSON.stringify(medicines));}catch{ /* Keep the list in memory when storage is unavailable. */ }
   },[medicines]);
   useEffect(()=>{
-    api<{products:Product[]}>("/citizen-api/packs").then(x=>setProducts(x.products)).catch(()=>setLoadError(true));
-  },[]);
+    if(!needsPacks)return;
+    const ctrl=new AbortController();
+    setLoadError(false);
+    api<{products:Product[]}>("/citizen-api/packs",{signal:ctrl.signal}).then(x=>{if(!ctrl.signal.aborted)setProducts(x.products);})
+      .catch(()=>{if(!ctrl.signal.aborted)setLoadError(true);});
+    return ()=>ctrl.abort();
+  },[needsPacks,catalogueAttempt]);
   useEffect(()=>{document.documentElement.lang=hi?"hi":"en";localStorage.lang=hi?"hi":"en";},[hi]);
   const [rxLines,setRxLines]=useState<string[]>([]), [activeLine,setActiveLine]=useState(-1);
   const [readings,setReadings]=useState<(ReadingConfidence|undefined)[]>([]);
@@ -212,6 +238,7 @@ function Finder(){
   const choose=(p:Product,note:"strength"|"spelling"|null=null)=>{setMatchNote(note);setSaveMessage("");setSelected(p);};
   const update=(s:string)=>{setSelected(null);setQuery(s);setLimit(8);};
   function openLines(items:string[],ratings:Reading[]=[]){
+    if(!items.length)return;
     setReadings(items.map(line=>ratings.find(r=>r.text===line&&r.confidence==="low")?.confidence??ratings.find(r=>r.text===line)?.confidence));
     setSchedules(items.map(line=>ratings.find(r=>r.text===line)?.schedule??[]));
     setRxLines(items);setActiveLine(0);update(items[0]);setModal(null);search.current?.focus();
@@ -254,7 +281,7 @@ function Finder(){
   const [saveMessage,setSaveMessage]=useState("");
   async function saveSelected(p:Product){
     try{
-      if(accountName){setAccount(await post<Profile>("/citizen-api/medicines",p));setSaveMessage(t("Saved to your account.","आपके खाते में सहेजा गया।"));return;}
+      if(accountName){setAccount(await post<Profile>("/citizen-api/medicines",p,{"X-Record-Account":accountName}));setSaveMessage(t("Saved to your account.","आपके खाते में सहेजा गया।"));return;}
       const next=medicines.some(m=>medicineKey(p)===medicineKey(m))?medicines:[...medicines,p];
       try{sessionStorage.setItem(visitKey,JSON.stringify(next));}catch{ /* Keep it in memory if storage is disabled. */ }
       setMedicines(next);
@@ -266,13 +293,12 @@ function Finder(){
       savePlan(rxLines.map((text,i)=>{
         const line=prior[i]?.text===text?prior[i]:{text};
         if(!p||activeLine!==i||line.product&&identity(line.product)===identity(p))return line;
-        return {text,product:p};
+        return {text,product:p,quantity:"1",whole:true};
       }));
     }
-    else if(p){const prior=readPlan().filter(l=>l.text.trim());if(!prior.some(l=>l.product&&identity(l.product)===identity(p)))prior.push({text:p.name,product:p});savePlan(prior);}
+    else if(p){const prior=readPlan().filter(l=>l.text.trim());if(!prior.some(l=>l.product&&identity(l.product)===identity(p)))prior.push({text:p.name,product:p,quantity:"1",whole:true});savePlan(prior);}
     location.assign("/plan");
   }
-  const [page,setPage]=useState(location.pathname);
   const [recordDraft,setRecordDraft]=useState<Product[]>([]);
   const [guideMedicine,setGuideMedicine]=useState("");
   useEffect(()=>{
@@ -283,22 +309,35 @@ function Finder(){
   function openSection(path:string){
     history.pushState(null,"",path);setPage(path);window.scrollTo(0,0);
   }
-  return <><header className="finderBar"><a href="/" className="brand"><span className="cross">✚</span>DawaGhar</a><nav>
-    <button onClick={()=>setHi(!hi)}>{hi?"English":"हिन्दी"}</button>
-    </nav></header>
-    <main className="finderMain">{page!=="/"&&page!=="/index.html"?<><a href="/">{t("← Search medicines","← दवा खोजें")}</a>
-      {page==="/guide"?<Knowledge t={t} initial={guideMedicine}/>:page==="/records"?<Records t={t} initialMedicines={recordDraft}/>:page==="/plan"?<Planner t={t} products={products} hi={hi}/>:page==="/medicines"?<Account t={t} products={products}/>:page==="/directory"?<DirectoryPage t={t}/>:<><Programmes t={t}/><DirectoryPage t={t}/></>}</>:<><section className="searchCard"><h1>{t("Which medicine do you need?","आपको कौन सी दवा चाहिए?")}</h1>
-      <p>{t("Enter the name and strength. Separate medicines with a comma or a new line.","नाम और शक्ति दर्ज करें। एक से अधिक दवाओं को अल्पविराम या नई पंक्ति से अलग करें।")}</p>
+  const home=page==="/"||page==="/index.html";
+  useEffect(()=>{
+    if(page==="/medicines"&&location.hash==="#signin")location.replace("/account?next=/medicines");
+    const titles:Record<string,string>={"/plan":t("Compare pharmacies","दुकानों की तुलना"),"/records":t("Prescriptions","पर्चे"),
+      "/refills":t("Refills","रीफ़िल"),"/medicines":t("My medicines","मेरी दवाएँ"),"/account":t("Account","खाता"),
+      "/guide":t("Medicine guide","दवा की जानकारी"),"/illness":t("Illness search","बीमारी खोजें"),"/directory":t("Public pharmacies","सरकारी दवा केंद्र"),"/programmes":t("Government schemes","सरकारी योजनाएँ")};
+    document.title=(titles[page]||t("Find your medicine","अपनी दवा खोजें"))+" · DawaGhar";
+  },[page,hi]);
+  function fromCabinet(p:Product){
+    const confirmed=identity(p)&&!p.reference?.startsWith("rx:")&&!p.retired;
+    savePlan([confirmed?{text:p.name,product:p,quantity:"1",whole:true}:{text:p.name}]);location.assign("/plan");
+  }
+  const accountPending=<section className="finderPanel" role="status">{accountError?<>{t("Could not open your account.","खाता नहीं खुला।")} <button onClick={()=>setRetryAccount(n=>n+1)}>{t("Try again","फिर कोशिश करें")}</button></>:t("Opening your account…","खाता खुल रहा है…")}</section>;
+  return <><SiteNavigation path={home?"/":page} t={t} hi={hi} toggle={()=>setHi(!hi)} signedIn={!!accountName}/>
+    <main className="finderMain" id="main-content">{!home?<>{page==="/guide"?<Knowledge t={t} initial={guideMedicine}/>:
+      page==="/illness"?<Illness t={t}/>:page==="/records"?<Records t={t} initialMedicines={recordDraft}/>:
+      page==="/plan"?<>{loadError&&<p role="alert">{t("Could not load public packs.","सरकारी पैक लोड नहीं हुए।")} <button onClick={()=>setCatalogueAttempt(v=>v+1)}>{t("Reload catalogue","सूची फिर खोलें")}</button></p>}<Planner t={t} products={products} hi={hi}/></>:
+      page==="/account"?(account?<Account t={t} profile={account} change={setAccount}/>:accountPending):
+      page==="/refills"?(account?<Refills key={account.username||"guest"} t={t} profile={account} change={setAccount} find={fromCabinet}/>:accountPending):
+      page==="/medicines"?(account?<SavedMedicines key={account.username||"guest"} t={t} profile={account} change={setAccount} products={products} guest={medicines} setGuest={setMedicines} find={fromCabinet}/>:accountPending):
+      page==="/directory"?<DirectoryPage t={t}/>:<Programmes t={t}/>}</>:<>
+    <Steps current={selected||rxLines.length?2:1} t={t}/>
+    <section className={"searchCard"+(query||rxLines.length?" compact":"")}><div className="searchContent"><h1>{t("Which medicine do you need?","आपको कौन सी दवा चाहिए?")}</h1>
+      <p>{t("Search the name and strength on your pack, or read a prescription. Then compare prices and availability near your PIN.","पैक पर लिखा नाम और शक्ति खोजें या पर्चे की तस्वीर पढ़ें। फिर अपने पिन के पास कीमत और स्टॉक की तुलना करें।")}</p>
       <form className="medicineInput" onSubmit={e=>{e.preventDefault();const multi=splitSearch(query);if(multi.length>1){openLines(multi);return;}setSelected(null);requestAnimationFrame(()=>resultsHeading.current?.focus());}}><span className="searchIcon" aria-hidden="true"/><input ref={search} type="search" id="medicineQuery" aria-label={t("Search medicines","दवा खोजें")} maxLength={240} autoComplete="off" placeholder={t("Search medicine name","दवा का नाम खोजें")} value={query} onPaste={e=>{const text=e.clipboardData.getData("text");if(/[\r\n;]/.test(text)){e.preventDefault();void pasteMedicines(text);return;}const items=splitSearch(text);if(items.length>1 && items.every(s=>s.length<=240) && items.join("\n").length<=1500){e.preventDefault();openLines(items);}}} onChange={e=>{pasteVersion.current++;setPasteMessage("");setActiveLine(-1);update(e.target.value);}}/><button className="solid" disabled={!query.trim()}>{t("Search","खोजें")}</button></form>
       {pasteMessage&&<p role="status">{pasteMessage}</p>}
-      <Voice t={t} onText={s=>{const items=splitSearch(s);if(items.length>1)openLines(items);else{setActiveLine(-1);update(s);}}}/>
+      <div className="inputOptions"><Voice t={t} onText={s=>{const items=splitSearch(s);if(items.length>1)openLines(items);else{setActiveLine(-1);update(s);}}}/>
       <button className="photoButton" onClick={()=>setModal("photo")}>{t("Read a prescription photo","पर्चे की तस्वीर पढ़ें")}</button>
-    </section>
-    <nav className="careLinks" aria-label={t("Medicine tools","दवा सुविधाएँ")}>
-      <a href="/records">{t("Prescriptions & refills","पर्चे और रीफ़िल")}</a>
-      <a href="/guide">{t("Medicine uses & differences","दवा के उपयोग और अंतर")}</a>
-      <a href="/downloads/DawaGhar.apk" download>{t("Download Android app","Android ऐप डाउनलोड करें")}</a>
-    </nav>
+      </div></div><div className="finderPhoto" aria-hidden="true"/></section>
     {rxLines.length>0&&<section className="finderPanel rxQueue"><h2>{t("Your prescription","आपका पर्चा")}</h2><p>{t("Select a line to look it up.","खोजने के लिए एक पंक्ति चुनें।")}</p><div>{rxLines.map((line,i)=><button key={i} aria-pressed={activeLine===i} onClick={()=>{setActiveLine(i);update(line);}}><strong>{line}</strong><small>{readings[i]?readingLabel(readings[i]!,t):lineStatus(line)}</small></button>)}</div>
       <Schedule lines={[...rxLines,...schedules.flat()]} t={t}/><button className="solid" onClick={()=>plan()}>{t("Compare shops for these medicines","इन दवाओं के लिए दुकानें देखें")}</button>
       <button onClick={()=>{setRecordDraft(rxLines.map(name=>({name,code:null})));openSection("/records");}}>{t("Save reviewed prescription","जाँचा हुआ पर्चा सहेजें")}</button>
@@ -312,10 +351,11 @@ function Finder(){
         {selected.retired&&<p>{t("Marked discontinued in the source listing.","स्रोत की सूची में बंद बताया गया है।")}</p>}
         <a href={selected.reference.startsWith("in:")?"https://www.kaggle.com/datasets/shudhanshusingh/az-medicine-dataset-of-india":"https://mor.nlm.nih.gov/RxNav/search?searchBy=RXCUI&searchTerm="+selected.reference.slice(3)} target="_blank" rel="noreferrer">{t("View source","स्रोत देखें")} ↗</a></>}
       {activeLine>=0&&<p>{t("Prescription line","पर्चे की पंक्ति")} · {rxLines[activeLine]}</p>}
+      {identity(selected)&&!selected.retired&&!selected.reference?.startsWith("rx:")&&<div className="nextAction"><button className="solid" onClick={()=>plan(selected)}>{t("Find pharmacies for this medicine","इस दवा के लिए दुकानें खोजें")} →</button><small>{t("Next, choose your quantity and PIN.","आगे अपनी मात्रा और पिन चुनें।")}</small></div>}
       <button onClick={()=>{setGuideMedicine(selected.code||selected.reference||selected.name);openSection("/guide");}}>{t("Look up uses and ingredient differences","उपयोग और घटकों का अंतर देखें")}</button>
       <button disabled={!!saved} onClick={()=>saveSelected(selected)}>{saved?t("Saved to my medicines","मेरी सूची में सहेजा गया"):t("Save to my medicines","मेरी सूची में सहेजें")}</button>
       {saveMessage&&<p role="status">{saveMessage}</p>}
-      {identity(selected)&&!selected.retired&&!selected.reference?.startsWith("rx:")&&<><Alternatives key={medicineKey(selected)} p={selected} t={t}/><button className="solid" onClick={()=>plan(selected)}>{t("Add to trip comparison","दुकानों की तुलना में जोड़ें")}</button></>}
+      {identity(selected)&&!selected.retired&&!selected.reference?.startsWith("rx:")&&<Alternatives key={medicineKey(selected)} p={selected} t={t}/>}
       <Speak text={selected.name+" "+(selected.composition||"")} t={t}/>
       <Availability key={medicineKey(selected)} product={selected} t={t} lines={askLines}/></section>:
     query.trim() && <section className="finderPanel"><h2 ref={resultsHeading} tabIndex={-1}>{t("Search results","खोज परिणाम")}</h2>
@@ -341,17 +381,15 @@ function Finder(){
       {hits.slice(0,limit).map(p=><button className="medicineRow" key={p.code??p.name} onClick={()=>choose(p)}><span><strong>{p.name}</strong><small>{p.code ? t("Pack","पैक")+" · "+p.pack+"　#"+p.code : t("My saved name","मेरी सहेजी दवा")}</small></span><span aria-hidden="true">→</span></button>)}
       {hits.length>limit&&<button className="textBtn" onClick={()=>setLimit(limit+12)}>{t("Show more results","और परिणाम देखें")}</button>}
       <button className="customEntry" onClick={()=>choose({code:null,name:query.trim()})}>{t("Ask a pharmacy about","दुकान से इस नाम के बारे में पूछें")} · {query.trim()}</button></>}</>}</section>}
-    {modal==="list"&&<Modal title={t("My medicines","मेरी दवाएँ")} close={()=>setModal(null)} t={t}>
-      <a href="/medicines">{t("Sign in or open refill estimates","साइन इन करें या रीफ़िल अनुमान खोलें")}</a>
-      <p>{t("Medicines saved for this tab.","इस टैब के लिए सहेजी गई दवाएँ।")}</p>
-      {medicines.length?medicines.map(m=><div className="savedRow" key={medicineKey(m)}>
-        <button className="textBtn" onClick={()=>{setActiveLine(-1);update(m.name);choose(m);setModal(null);search.current?.scrollIntoView({block:"center"});}}>{m.name}</button>
-        <button aria-label={t("Remove ","हटाएँ ")+m.name} onClick={()=>setMedicines(items=>items.filter(p=>medicineKey(p)!==medicineKey(m)))}>×</button>
-      </div>):<p>{t("Search for a medicine and save it here.","दवा खोजें और उसे यहाँ सहेजें।")}</p>}
-    </Modal>}
-    <section className="finderLinks"><a href="/plan">{t("Compare a medicine list","दवाओं की सूची की तुलना")}</a><button onClick={()=>setModal("list")}>{t("My medicines","मेरी दवाएँ")}</button><a href={accountName?"/medicines":"/medicines#signin"}>{accountName?t("Account & refills","खाता और रीफ़िल"):t("Sign in & plan refills","साइन इन और रीफ़िल योजना")}</a><a href="/directory">{t("Find a public pharmacy","सरकारी दवा केंद्र खोजें")}</a></section>
-    <details className="finderPanel"><summary>{t("Public programmes and facility lookup","सरकारी योजनाएँ और संस्थान में दवा खोजें")}</summary><Programmes t={t} initial={selected?.name}/><DirectoryPage t={t}/><a href="/programmes">{t("Open programme guide","योजना मार्गदर्शिका खोलें")}</a></details>
-    </>}</main><footer className="finderFoot"><span>DawaGhar</span><a href="/shortages.html">{t("District stock reports","ज़िला स्टॉक रिपोर्ट")}</a><a href="/partners.html">{t("Pharmacy network","सहभागी दुकानें")}</a></footer>
+    {!query.trim()&&!rxLines.length&&<div className="homeResources">
+      <section className="sampleInvite"><div><h2>{t("Try a pharmacy comparison","दुकानों की तुलना आज़माएँ")}</h2><p>{t("Explore two medicines at example pharmacies. Use your own UP PIN.","उदाहरण की दुकानों पर दो दवाएँ देखें। उत्तर प्रदेश का अपना पिन डालें।")}</p></div>
+        <a className="action" href="/plan?example=1">{t("Try sample stock","उदाहरण का स्टॉक देखें")} →</a></section>
+      <div className="quickTasks">
+        <a href="/directory"><strong>{t("Find a public pharmacy","सरकारी दवा केंद्र खोजें")}</strong><span>{t("Addresses and phone numbers by PIN","पिन से पता और फ़ोन नंबर")} →</span></a>
+        <a href="/illness"><strong>{t("Search by illness","बीमारी से खोजें")}</strong><span>{t("Read a patient guide","मरीज़ की मार्गदर्शिका पढ़ें")} →</span></a>
+        <a href="/refills"><strong>{t("Check my refills","अपना रीफ़िल देखें")}</strong><span>{t("See how long my medicines will last","देखें मेरी दवाएँ कब तक चलेंगी")} →</span></a>
+      </div></div>}
+    </>}</main><SiteFooter t={t}/>
     {modal==="photo"&&<PhotoSearch t={t} close={()=>setModal(null)} use={openLines} onVerified={p=>{openLines([p.name]);choose(p);}}/>}
   </>;
 }

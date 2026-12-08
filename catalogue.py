@@ -55,7 +55,12 @@ class BasketRequest(BaseModel):
         return self
 
 
+from storage import postgres_url
+
+
 def setup(db):
+    if postgres_url():
+        return
     def column(table, name, declaration):
         if name not in {r[1] for r in db.execute(f"PRAGMA table_info({table})")}:
             db.execute(f"ALTER TABLE {table} ADD COLUMN {name} {declaration}")
@@ -66,6 +71,7 @@ def setup(db):
     column("catalogue_stock","pack","INTEGER")
     db.executescript("""
         CREATE INDEX IF NOT EXISTS active_partner_area ON partners(active,latitude,longitude);
+        CREATE INDEX IF NOT EXISTS active_partner_pin ON partners(pin,active);
         CREATE INDEX IF NOT EXISTS catalogue_code ON catalogue_stock(code,shop);
         CREATE TABLE IF NOT EXISTS district_searches(
             district TEXT, hour INTEGER, key TEXT, missing INTEGER, count INTEGER DEFAULT 0,
@@ -108,7 +114,7 @@ def publish_csv(db, shop, value):
             raise HTTPException(422, f"Check code, duplicate, count and decimal price in row {number}")
     if not rows:
         raise HTTPException(422, "Add at least one row")
-    db.executemany("INSERT OR REPLACE INTO catalogue_stock(shop,code,packs,price,observed,pack) VALUES(?,?,?,?,?,?)",rows)
+    db.executemany("INSERT INTO catalogue_stock(shop,code,packs,price,observed,pack) VALUES(?,?,?,?,?,?) ON CONFLICT(shop,code) DO UPDATE SET packs=excluded.packs,price=excluded.price,observed=excluded.observed,pack=excluded.pack",rows)
     return len(rows)
 
 
@@ -207,10 +213,9 @@ def frontier(stores, items):
     return plans
 
 
-def quote(db, body, log=True):
+def quote(db, body, log=True, *, sample=False):
     now = time.time()
     origin = [body.latitude,body.longitude] if body.latitude is not None else PINS.get(body.pin,{}).get("point")
-    stores = area_shops(db,body.pin,origin)
     choices = []
     products = {}
     for item in body.items:
@@ -229,7 +234,12 @@ def quote(db, body, log=True):
     # A substitute shared by two requested lines needs a pharmacist's allocation of that stock.
     usage = Counter(k for keys in choices for k in keys)
     choices = [[k for k in keys if k==item.key or usage[k]==1] for item,keys in zip(body.items,choices)]
-    stock = stock_rows(db,stores,products)
+    if sample:
+        from sample_pharmacies import sample_inventory
+        stores, stock = sample_inventory(body.pin, origin, products, now)
+    else:
+        stores = area_shops(db,body.pin,origin)
+        stock = stock_rows(db,stores,products)
     for shop in stores:
         lines = []
         for item,keys in zip(body.items,choices):
@@ -239,13 +249,13 @@ def quote(db, body, log=True):
         shop.update(lines=lines,complete=all(x["status"]=="confirmed" for x in lines))
     plans = frontier(stores,body.items)
     district = district_for(body.pin)
-    if log and district:
+    if log and district and not sample:
         hour = int(now//3600)
         db.executemany("""INSERT INTO district_searches VALUES(?,?,?,?,1) ON CONFLICT(district,hour,key,missing)
-                          DO UPDATE SET count=count+1""",[(district,hour,item.key,int(not any(
+                          DO UPDATE SET count=district_searches.count+1""",[(district,hour,item.key,int(not any(
                    s["lines"][i]["status"]=="confirmed" for s in stores))) for i,item in enumerate(body.items)])
         db.execute("DELETE FROM district_searches WHERE hour<?",(hour-168,))
-    return {"source":"partners","quoted_at":now,"origin":origin,"stores":stores,"frontier":plans,
+    return {"source":"sample" if sample else "partners","quoted_at":now,"origin":origin,"stores":stores,"frontier":plans,
             "optimizer_limit":8,"items":[{"key":i.key,"name":products[i.key]["name"]} for i in body.items]}
 
 
@@ -258,6 +268,10 @@ def routes(connect):
     def basket(body: BasketRequest):
         with closing(connect()) as db, db:
             return quote(db,body)
+
+    @router.post("/sample-basket")
+    def sample_basket(body: BasketRequest):
+        return quote(None, body, log=False, sample=True)
 
     @router.post("/compare-strip")
     def compare_strip(expected: list[Item], observed: str=Query(max_length=32)):

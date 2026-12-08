@@ -115,6 +115,13 @@ class Recall(Input):
     age_band: AgeBand | None = None
 
 
+class RefillCount(Input):
+    revision: int = Field(ge=1)
+    stock_units: Stock
+    daily_use: Daily | None = None
+    unit: Unit
+
+
 def shown_medicine(raw):
     item = json.loads(raw)
     amount = item["stock_units"]
@@ -139,24 +146,28 @@ def shown_medicine(raw):
 COLUMNS = "r.id,r.age_band,r.problem,r.prescribed_on,r.revision,r.created_at,r.updated_at,r.has_image"
 
 
+from storage import begin_write, lock_write, postgres_url
+
+
 def routes(connect, user, products, read_photo_bytes, prepare_image):
     router = APIRouter(prefix="/records", route_class=PrivateRoute)
-    with closing(connect()) as db:
-        db.executescript("""
-            CREATE TABLE IF NOT EXISTS patient_records (
-              citizen INTEGER NOT NULL, id TEXT NOT NULL, age_band TEXT NOT NULL,
-              problem TEXT NOT NULL, prescribed_on TEXT, revision INTEGER NOT NULL,
-              created_at TEXT NOT NULL, updated_at TEXT NOT NULL, initial_digest TEXT NOT NULL,
-              has_image INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(citizen,id));
-            CREATE INDEX IF NOT EXISTS patient_records_age ON patient_records(citizen,age_band);
-            CREATE TABLE IF NOT EXISTS patient_lines (
-              citizen INTEGER NOT NULL, record_id TEXT NOT NULL, position INTEGER NOT NULL,
-              name TEXT NOT NULL, medicine TEXT NOT NULL, vector TEXT NOT NULL, model TEXT NOT NULL,
-              PRIMARY KEY(citizen,record_id,position));
-            CREATE TABLE IF NOT EXISTS patient_images (
-              citizen INTEGER NOT NULL, record_id TEXT NOT NULL, image BLOB NOT NULL,
-              PRIMARY KEY(citizen,record_id));
-        """)
+    if not postgres_url():
+        with closing(connect()) as db:
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS patient_records (
+                  citizen INTEGER NOT NULL, id TEXT NOT NULL, age_band TEXT NOT NULL,
+                  problem TEXT NOT NULL, prescribed_on TEXT, revision INTEGER NOT NULL,
+                  created_at TEXT NOT NULL, updated_at TEXT NOT NULL, initial_digest TEXT NOT NULL,
+                  has_image INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(citizen,id));
+                CREATE INDEX IF NOT EXISTS patient_records_age ON patient_records(citizen,age_band);
+                CREATE TABLE IF NOT EXISTS patient_lines (
+                  citizen INTEGER NOT NULL, record_id TEXT NOT NULL, position INTEGER NOT NULL,
+                  name TEXT NOT NULL, medicine TEXT NOT NULL, vector TEXT NOT NULL, model TEXT NOT NULL,
+                  PRIMARY KEY(citizen,record_id,position));
+                CREATE TABLE IF NOT EXISTS patient_images (
+                  citizen INTEGER NOT NULL, record_id TEXT NOT NULL, image BLOB NOT NULL,
+                  PRIMARY KEY(citizen,record_id));
+            """)
 
     def owner(db, cookie):
         token, expected_login = cookie
@@ -217,8 +228,9 @@ def routes(connect, user, products, read_photo_bytes, prepare_image):
     def create(body: NewRecord, response: Response, dg_session=Depends(session)):
         digest = hashlib.sha256(body.model_dump_json().encode()).hexdigest()
         with closing(connect()) as db, db:
-            db.execute("BEGIN IMMEDIATE")
+            begin_write(db)
             who = owner(db, dg_session)
+            lock_write(db, f"citizen:{who}")
             key = str(body.id)
             existing = db.execute("SELECT initial_digest FROM patient_records WHERE citizen=? AND id=?", (who, key)).fetchone()
             if existing:
@@ -242,7 +254,7 @@ def routes(connect, user, products, read_photo_bytes, prepare_image):
             rows = db.execute("""SELECT r.id AS record_id,r.age_band,r.prescribed_on,r.problem,
                        l.position AS medicine_index,l.name,l.vector,l.model FROM patient_records r JOIN patient_lines l
                        ON l.citizen=r.citizen AND l.record_id=r.id
-                       WHERE r.citizen=? AND (? IS NULL OR r.age_band=?) ORDER BY r.updated_at DESC,l.position""",
+                       WHERE r.citizen=? AND (CAST(? AS TEXT) IS NULL OR r.age_band=?) ORDER BY r.updated_at DESC,l.position""",
                        (who, body.age_band, body.age_band)).fetchall()
         query = embedding(body.query)
         results = []
@@ -255,6 +267,36 @@ def routes(connect, user, products, read_photo_bytes, prepare_image):
                 results.append({**item, "score": round(score, 4)})
         return {"matches": sorted(results, key=lambda r: r["score"], reverse=True)[:30]}
 
+    @router.get("/refills")
+    def refills(dg_session=Depends(session)):
+        with closing(connect()) as db:
+            who = owner(db, dg_session)
+            rows = db.execute("""SELECT r.id,r.revision,r.prescribed_on,l.position,l.medicine
+                                 FROM patient_records r JOIN patient_lines l
+                                 ON r.citizen=l.citizen AND r.id=l.record_id WHERE r.citizen=?
+                                 ORDER BY r.updated_at DESC,r.id,l.position""", (who,))
+            return [{"id": row["id"], "revision": row["revision"], "position": row["position"],
+                     "prescribed_on": row["prescribed_on"], **shown_medicine(row["medicine"])} for row in rows]
+
+    @router.patch("/{record_id}/refills/{position}")
+    def count_refill(record_id: UUID, position: int, body: RefillCount, dg_session=Depends(session)):
+        with closing(connect()) as db, db:
+            begin_write(db)
+            who = owner(db, dg_session)
+            lock_write(db, f"citizen:{who}")
+            record(db, who, record_id, body.revision)
+            args = (who, str(record_id), position)
+            row = db.execute("SELECT medicine FROM patient_lines WHERE citizen=? AND record_id=? AND position=?", args).fetchone()
+            if not row:
+                raise HTTPException(404, "Medicine line unavailable")
+            item = json.loads(row[0])
+            item.update(body.model_dump(mode="json", exclude={"revision"}), counted_on=today().isoformat())
+            value = json.dumps(item, ensure_ascii=False)
+            db.execute("UPDATE patient_lines SET medicine=? WHERE citizen=? AND record_id=? AND position=?", (value, *args))
+            db.execute("UPDATE patient_records SET revision=revision+1,updated_at=? WHERE citizen=? AND id=?",
+                       (datetime.now(timezone.utc).isoformat(), who, str(record_id)))
+            return {"revision": body.revision+1, **shown_medicine(value)}
+
     @router.get("/{record_id}")
     def get(record_id: UUID, dg_session=Depends(session)):
         with closing(connect()) as db:
@@ -266,8 +308,9 @@ def routes(connect, user, products, read_photo_bytes, prepare_image):
         if body.id is not None and body.id != record_id:
             raise HTTPException(422, "Record identifier mismatch")
         with closing(connect()) as db, db:
-            db.execute("BEGIN IMMEDIATE")
+            begin_write(db)
             who = owner(db, dg_session)
+            lock_write(db, f"citizen:{who}")
             record(db, who, record_id, body.revision)
             write_lines(db, who, record_id, body.medicines, body.problem)
             db.execute("""UPDATE patient_records SET age_band=?,problem=?,prescribed_on=?,updated_at=?,revision=revision+1
@@ -279,8 +322,9 @@ def routes(connect, user, products, read_photo_bytes, prepare_image):
     @router.delete("/{record_id}")
     def delete(record_id: UUID, revision: int = Query(ge=1), dg_session=Depends(session)):
         with closing(connect()) as db, db:
-            db.execute("BEGIN IMMEDIATE")
+            begin_write(db)
             who = owner(db, dg_session)
+            lock_write(db, f"citizen:{who}")
             record(db, who, record_id, revision)
             pair = (who, str(record_id))
             db.execute("DELETE FROM patient_images WHERE citizen=? AND record_id=?", pair)
@@ -290,8 +334,9 @@ def routes(connect, user, products, read_photo_bytes, prepare_image):
 
     def change_image(cookie, record_id, revision, image):
         with closing(connect()) as db, db:
-            db.execute("BEGIN IMMEDIATE")
+            begin_write(db)
             who = owner(db, cookie)
+            lock_write(db, f"citizen:{who}")
             row = record(db, who, record_id, revision)
             if image is not None:
                 used = db.execute("""SELECT coalesce(sum(length(image)),0) FROM patient_images

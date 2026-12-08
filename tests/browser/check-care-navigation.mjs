@@ -12,7 +12,7 @@ try {
   });
   assert.ok(account.ok());
   await page.goto(base);
-  const download = page.getByRole("link", {name: "Download Android app"});
+  const download = page.getByRole("link", {name: "Android app"});
   assert.equal(await download.getAttribute("href"), "/downloads/DawaGhar.apk");
   const text = "Example Clinic\nPatient: Example Person\nTab. Paracetamol 500 mg\nTab. Cetirizine 10 mg";
   await page.locator("#medicineQuery").evaluate((input, prescription) => {
@@ -36,7 +36,8 @@ try {
   assert.equal(records.length, 1);
   assert.deepEqual(records[0].medicines.map(row => row.name), names);
   await page.goBack();
-  await page.getByRole("link", {name: "Medicine uses & differences"}).click();
+  await page.getByRole("link", {name: "Health library"}).click();
+  await page.getByRole("link", {name: "Medicine guide",exact:true}).click();
   await page.getByLabel("Medicine on the prescription").waitFor();
   assert.equal(page.url(), base + "/guide");
   console.log("Verified Android installer link, medicine-only handoff, explicit save and guide navigation.");

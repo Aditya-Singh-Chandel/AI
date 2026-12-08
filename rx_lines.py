@@ -32,7 +32,10 @@ PRIVATE = re.compile(r"(?<!\w)(?:patient|name|age|sex|gender|dob|uhid|opd|ipd|ad
                      r"अस्पताल|क्लिनिक|फोन|मोबाइल|हस्ताक्षर|तारीख|जाँच|जांच|शिकायत|एलर्जी)"
                      r"(?![A-Za-z\u0900-\u097f])|(?:\+?91[- ]?)?\d{10}\b|\S+@\S+|https?://", re.I)
 QTY = re.compile(r"(?<!\w)(?:qty\.?|quantity(?: to dispense)?|dispense|कुल\s*(?:मात्रा|संख्या)?)"
-                 r"\s*[:=]?\s*(\d{1,3})(?![\d.,/\-])", re.I)
+                 r"\s*[:=]?\s*(\d{1,3})(?![\w.,/\-])", re.I)
+# Local OCR can lose the tail on the Q of a printed quantity label. Accept this
+# variant only as a separate trailing field after a medicine strength or form.
+OCR_COUNT = re.compile(r"(?<!\w)oty\.?\s*[:=]?\s*(\d{1,3})\s*$", re.I)
 PER_DOSE = re.compile(r"\s*(?:(?:tablets?|capsules?)\s+)?(?:daily|per|each|every|twice|once|days?|weeks?|times?)\b", re.I)
 SCHEDULE = re.compile(r"(?<!\w)(OD|BD|TDS|HS|SOS|AC|PC)(?!\w)", re.I)
 DIRECTION = re.compile(r"(?<!\w)(?:take|apply|use|instill|inhale|swallow|chew|consume|repeat|"
@@ -75,7 +78,7 @@ def name_visible(name, has_form, has_strength):
             and not re.search(r"\b(?:and|the|of|on|from|to|is|by|level|result|value|normal|serum|urine)\b", name, re.I))
 
 
-def candidate(raw, confidence):
+def candidate(raw, confidence, local_ocr=False):
     text = MARKER.sub("", raw.strip()).strip(" \t:;,•")
     # Apply the marker again for combinations such as "Rx: 1. Tab ...".
     text = MARKER.sub("", text).strip()
@@ -94,6 +97,10 @@ def candidate(raw, confidence):
         return None
     text = re.sub(r"^(?:take|apply|instill|inhale)\s+(?=[^\W\d_])", "", text, flags=re.I)
     quantity = QTY.search(text)
+    if local_ocr and quantity is None:
+        field = OCR_COUNT.search(text)
+        if field and (STRENGTH.search(text[:field.start()]) or FORM_START.match(text)):
+            quantity = field
     instruction = DIRECTION.search(text)
     # A suffix like "AC" before a strength may be part of the printed product name.
     first_strength = STRENGTH.search(text)
@@ -145,7 +152,7 @@ def candidate(raw, confidence):
     return item
 
 
-def medicine_lines(entries):
+def medicine_lines(entries, *, local_ocr=False):
     parts = []
     for entry in entries:
         text = unicodedata.normalize("NFC", entry["text"])
@@ -162,7 +169,7 @@ def medicine_lines(entries):
             after_identifier = False
             continue
         after_identifier = bool(PRIVATE.search(part) and part.endswith(":"))
-        item = candidate(part, confidence)
+        item = candidate(part, confidence, local_ocr)
         if item:
             lines.append(item)
     return lines
