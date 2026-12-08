@@ -52,11 +52,16 @@ def retrieve(inputs, db=None):
         raise HTTPException(422,"Enter a scheme question")
     q = embedding(query)
     indices = range(len(GUIDES))
+    scores = None
     if db is not None:
-        from public_catalogue import ranked_guides
-        stored = ranked_guides(db,q[0])
-        if stored:
-            indices = [i for key in stored for i,g in enumerate(GUIDES) if key==g["id"]]
+        from public_catalogue import ranked_guides, scheme_passage_scores
+        scores = scheme_passage_scores(db, q[0], inputs)
+        if scores is not None:
+            indices = [i for i,g in enumerate(GUIDES) if g["id"] in scores]
+        elif any(q[0]):
+            stored = ranked_guides(db, q[0])
+            if stored:
+                indices = [i for key in stored for i,g in enumerate(GUIDES) if key==g["id"]]
     ranked = []
     for i in indices:
         g=GUIDES[i]
@@ -67,7 +72,7 @@ def retrieve(inputs, db=None):
         doc=guide_embedding(i)
         if not q[1].keys() & doc[1].keys():
             continue
-        score=similarity(q,doc)
+        score=similarity(q,doc,cosine=scores[g["id"]] if scores is not None else None)
         if score>=.065:
             ranked.append((score,g))
     return [{k:v for k,v in g.items() if k not in ("terms","care","card")} for _,g in sorted(

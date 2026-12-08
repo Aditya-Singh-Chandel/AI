@@ -57,12 +57,14 @@ def embedding(text):
     return _normalize(dense), sparse
 
 
-def similarity(left, right):
-    latent = sum(a * b for a, b in zip(left[0], right[0]))
+def similarity(left, right, *, cosine=None):
     lexical = sum(weight * right[1].get(word, 0.0) for word, weight in left[1].items())
     # Unseen terms (e.g. names in a private record) can still be an exact match.
-    dense_supported = any(left[0]) and any(right[0])
-    return max(0.0, min(1.0, 0.55 * latent + 0.45 * lexical if dense_supported else lexical))
+    if not any(left[0]) or not any(right[0]):
+        return max(0.0, min(1.0, lexical))
+    if cosine is None:
+        cosine = sum(a * b for a, b in zip(left[0], right[0]))
+    return max(0.0, min(1.0, 0.55 * cosine + 0.45 * lexical))
 
 
 def rank_texts(query, texts):

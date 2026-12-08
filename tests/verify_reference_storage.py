@@ -32,13 +32,16 @@ def main():
         for attempt in range(80):
             try:
                 with psycopg.connect(url,connect_timeout=2) as db:
-                    db.execute("CREATE EXTENSION IF NOT EXISTS postgis" if spatial else "CREATE EXTENSION IF NOT EXISTS vector")
+                    if spatial:
+                        db.execute("CREATE EXTENSION IF NOT EXISTS postgis")
                 break
             except psycopg.OperationalError:
                 if attempt==79:
                     raise
                 time.sleep(.5)
         options = [sys.executable,"public_catalogue.py","--enable-trigram"]
+        if not spatial:
+            options.append("--enable-pgvector")
         first = subprocess.check_output(options,cwd=ROOT,env=env)
         assert subprocess.check_output(options,cwd=ROOT,env=env)==first
         with psycopg.connect(url) as db:
@@ -46,11 +49,28 @@ def main():
             assert counts["pack"]==2453 and counts["brand"]==253973
             assert db.execute("SELECT count(*) FROM dawaghar_public.essential").fetchone()[0]==767
             assert db.execute("SELECT count(*) FROM dawaghar_public.guides WHERE cardinality(embedding)>1").fetchone()[0]==8
+            if not spatial:
+                assert dict(db.execute("""SELECT corpus,count(*) FROM dawaghar_public.passage_vectors
+                    WHERE dawaghar_public.vector_dims(embedding)=12 GROUP BY corpus""")) == {"medicine":34,"scheme":8}
+                assert db.execute("""SELECT 1 FROM dawaghar_public.passage_vectors WHERE corpus='medicine'
+                    AND subject='paracetamol' AND max_months_exclusive IS NOT NULL""").fetchone()
         with tempfile.TemporaryDirectory() as tmp, server(tmp,env) as base, httpx.Client(base_url=base,timeout=30) as client:
             args={"query":"Vaya Vandana","care":"hospital","age":"70plus"}
             scheme=client.get("/citizen-api/scheme-question",params=args)
             scheme.raise_for_status()
             assert scheme.json()["guides"][0]["id"]=="vaya"
+            younger = client.get("/citizen-api/scheme-question",params={**args,"age":"under70"})
+            younger.raise_for_status()
+            assert "vaya" not in {g["id"] for g in younger.json()["guides"]}
+            def lookup(question, age):
+                response = client.post("/citizen-api/knowledge/search",
+                    json={"medicine":"paracetamol", "question":question, "age_range":age})
+                response.raise_for_status()
+                return response.json()
+            general = lookup("pain", "unknown")
+            assert any(item["id"]=="uses" and item["source"]["url"].startswith("https://") for item in general["chunks"])
+            assert all(item["id"]!="infant" for item in general["chunks"])
+            assert lookup("zxqv mystery glyph", "under_2_months")["status"]=="no_evidence"
             matches=client.get("/citizen-api/alternatives?key=23&pin=226001")
             matches.raise_for_status()
             assert matches.json()["brands"] and all(not b["retired"] for b in matches.json()["brands"])

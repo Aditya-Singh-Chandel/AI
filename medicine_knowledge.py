@@ -27,6 +27,14 @@ _PASSAGES = {passage_text(item): embedding(passage_text(item)) for med in _MEDIC
              for item in med["chunks"] + med["differences"]}
 
 
+def public_passages():
+    for medicine in _MEDICINES.values():
+        for section in ("chunks", "differences"):
+            for item in medicine[section]:
+                yield (medicine["id"], section + "/" + item["id"], item.get("min_months"),
+                       item.get("max_months_exclusive"), _PASSAGES[passage_text(item)][0])
+
+
 def _descriptor(med):
     return {"id": med["id"], "name": med["name"], "category": med["category"]}
 
@@ -73,7 +81,7 @@ def _evidence(item, score=None):
     return result
 
 
-def lookup(medicine, age_range="unknown", question=""):
+def lookup(medicine, age_range="unknown", question="", db=None):
     if not isinstance(medicine, str) or not medicine.strip() or len(medicine) > 240:
         raise ValueError("Choose a medicine name or catalogue code (up to 240 characters).")
     if not isinstance(age_range, str) or age_range not in AGE_RANGES:
@@ -95,6 +103,10 @@ def lookup(medicine, age_range="unknown", question=""):
     specific = set(question_tokens) - generic
     grounding = specific or set(question_tokens)
     query = embedding(" ".join(question_tokens)) if grounding else None
+    scores = None
+    if query and db is not None:
+        from public_catalogue import medicine_passage_scores
+        scores = medicine_passage_scores(db, query[0], identifier, band)
     for section in ("chunks", "differences"):
         items = [item for item in med[section] if _age_applies(item, band)]
         if query is None:
@@ -102,10 +114,13 @@ def lookup(medicine, age_range="unknown", question=""):
             continue
         ranked = []
         for item in items:
+            key = section + "/" + item["id"]
+            if scores is not None and key not in scores:
+                continue
             vector = _PASSAGES[passage_text(item)]
             if grounding.isdisjoint(vector[1]):
                 continue
-            ranked.append(_evidence(item, similarity(query, vector)))
+            ranked.append(_evidence(item, similarity(query, vector, cosine=scores[key] if scores is not None else None)))
         result[section] = sorted(ranked, key=lambda evidence: -evidence["score"])
     result["status"] = "ok" if result["chunks"] or result["differences"] else "no_evidence"
     return result

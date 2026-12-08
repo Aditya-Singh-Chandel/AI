@@ -1,0 +1,35 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16@sha256:7b822b0aac60967beb1ea5e576b8602c94c300a157d187f385ae3e0da199b90a
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: dawaghar
+      POSTGRES_PASSWORD_FILE: /run/secrets/dawaghar_admin_password
+      POSTGRES_INITDB_ARGS: --data-checksums
+    ports:
+      - "127.0.0.1:${DAWAGHAR_PG_PORT:-55432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./tools/postgres-init.sql:/docker-entrypoint-initdb.d/10-dawaghar.sql:ro
+    secrets:
+      - dawaghar_admin_password
+      - dawaghar_app_password
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "dawaghar"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  app:
+    environment:
+      DAWAGHAR_DATABASE_URL: ${DAWAGHAR_DOCKER_DATABASE_URL:?Set up the Docker database with tools/docker_postgres.py first}
+    depends_on:
+      postgres:
+        condition: service_healthy
+volumes:
+  pgdata:
+    name: ${DAWAGHAR_PG_VOLUME:-dawaghar-postgres16}
+secrets:
+  dawaghar_admin_password:
+    file: ./.local/postgres/admin-password
+  dawaghar_app_password:
+    file: ./.local/postgres/app-password

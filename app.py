@@ -686,6 +686,9 @@ def guide_directory():
 def guide_search(body: GuideSearch):
     from medicine_knowledge import lookup
     try:
+        if DATABASE_URL and body.question.strip():
+            with closing(connect()) as db:
+                return lookup(body.medicine, body.age_range, body.question, db)
         return lookup(body.medicine, body.age_range, body.question)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc

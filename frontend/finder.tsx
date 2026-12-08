@@ -157,6 +157,8 @@ function Finder(){
   const [query,setQuery]=useState(""), [limit,setLimit]=useState(8), [selected,setSelected]=useState<Product|null>(null);
   const [medicines,setMedicines]=useState<Product[]>(visitMedicines);
   const [account,setAccount]=useState<Profile|null>(null);
+  const [recordDraft,setRecordDraft]=useState<Product[]>([]);
+  const previousOwner=useRef<string|null>(null);
   const accountName=account?.username;
   const [accountError,setAccountError]=useState(false),[retryAccount,setRetryAccount]=useState(0);
   useEffect(()=>{
@@ -164,19 +166,30 @@ function Finder(){
     function refresh(){
       const index=++seq;
       const scope=pendingSignOut();
-      if(scope){setAccount(null);setAccountError(false);}
+      if(scope){setAccount(null);setAccountError(false);setRecordDraft([]);previousOwner.current=null;}
       const finish=scope?finishSignOut(scope):Promise.resolve();
-      finish.then(()=>api<Profile>("/citizen-api/me")).then(p=>{if(active&&index===seq&&!pendingSignOut()){setAccount(p);setAccountError(false);}})
+      finish.then(()=>{if(active&&index===seq&&!pendingSignOut())return api<Profile>("/citizen-api/me");}).then(p=>{
+        if(p&&active&&index===seq&&!pendingSignOut()){
+          if(previousOwner.current&&previousOwner.current!==p.username)setRecordDraft([]);
+          previousOwner.current=p.username;setAccount(p);setAccountError(false);
+        }
+      })
         .catch(()=>{if(active&&index===seq){setAccount(null);setAccountError(true);}});
     }
     refresh();
     const channel="BroadcastChannel" in window?new BroadcastChannel("dawaghar-citizen-session"):null;
     if(channel)channel.onmessage=refresh;
     const changedStorage=(e:StorageEvent)=>{if(e.key===logoutKey)refresh();};
+    const visible=()=>{if(!document.hidden)refresh();};
+    document.addEventListener("visibilitychange",visible);
     window.addEventListener("storage",changedStorage);
     window.addEventListener("dawaghar-session",refresh);window.addEventListener("focus",refresh);window.addEventListener("pageshow",refresh);
-    return ()=>{active=false;channel?.close();window.removeEventListener("storage",changedStorage);window.removeEventListener("dawaghar-session",refresh);window.removeEventListener("focus",refresh);window.removeEventListener("pageshow",refresh);};
+    return ()=>{active=false;channel?.close();document.removeEventListener("visibilitychange",visible);window.removeEventListener("storage",changedStorage);window.removeEventListener("dawaghar-session",refresh);window.removeEventListener("focus",refresh);window.removeEventListener("pageshow",refresh);};
   },[retryAccount]);
+  function refreshAccount(){setAccount(null);setRetryAccount(n=>n+1);}
+  function applyMedicineChange(updated:Profile){
+    setAccount(current=>current?.session_scope&&current.session_scope===updated.session_scope&&!pendingSignOut()?updated:current);
+  }
   const [modal,setModal]=useState<"photo"|null>(null);
   const search=useRef<HTMLInputElement>(null);
   useEffect(()=>{
@@ -242,7 +255,7 @@ function Finder(){
       .sort((a,b)=>packWords(a.name).length-packWords(b.name).length);
   },[index,normalized]);
   const [matchNote,setMatchNote]=useState<"strength"|"spelling"|null>(null);
-  const choose=(p:Product,note:"strength"|"spelling"|null=null)=>{setMatchNote(note);setSaveMessage("");setSelected(p);};
+  const choose=(p:Product,note:"strength"|"spelling"|null=null)=>{setMatchNote(note);setSaveStatus(null);setSelected(p);};
   const update=(s:string)=>{setSelected(null);setQuery(s);setLimit(8);};
   function openLines(items:string[],ratings:Reading[]=[]){
     if(!items.length)return;
@@ -285,14 +298,19 @@ function Finder(){
     }
     update(name);field.value="";
   }
-  const [saveMessage,setSaveMessage]=useState("");
+  const [saveStatus,setSaveStatus]=useState<"failed"|{scope:string;key:string}|null>(null);
   async function saveSelected(p:Product){
     try{
-      if(accountName){setAccount(await post<Profile>("/citizen-api/medicines",p,{"X-Record-Account":accountName}));setSaveMessage(t("Saved to your account.","आपके खाते में सहेजा गया।"));return;}
+      if(accountName){
+        const updated=await post<Profile>("/citizen-api/medicines",p,{"X-Record-Account":accountName});
+        applyMedicineChange(updated);
+        if(updated.session_scope)setSaveStatus({scope:updated.session_scope,key:medicineKey(p)});
+        return;
+      }
       const next=medicines.some(m=>medicineKey(p)===medicineKey(m))?medicines:[...medicines,p];
       try{sessionStorage.setItem(visitKey,JSON.stringify(next));}catch{ /* Keep it in memory if storage is disabled. */ }
       setMedicines(next);
-    }catch{setSaveMessage(t("Could not save. Please retry.","सहेजा नहीं गया। फिर प्रयास करें।"));}
+    }catch{setSaveStatus("failed");}
   }
   function plan(p?:Product){
     if(rxLines.length&&(!p||activeLine>=0)){
@@ -306,7 +324,6 @@ function Finder(){
     else if(p){const prior=readPlan().filter(l=>l.text.trim());if(!prior.some(l=>l.product&&identity(l.product)===identity(p)))prior.push({text:p.name,product:p,quantity:"1",whole:true});savePlan(prior);}
     location.assign("/plan");
   }
-  const [recordDraft,setRecordDraft]=useState<Product[]>([]);
   const [guideMedicine,setGuideMedicine]=useState("");
   useEffect(()=>{
     const back=()=>setPage(location.pathname);
@@ -331,11 +348,11 @@ function Finder(){
   const accountPending=<section className="finderPanel" role="status">{accountError?<>{pendingSignOut()?t("Sign-out is waiting for a connection.","साइन आउट के लिए कनेक्शन की प्रतीक्षा है।"):t("Could not open your account.","खाता नहीं खुला।")} <button onClick={()=>setRetryAccount(n=>n+1)}>{t("Try again","फिर कोशिश करें")}</button></>:pendingSignOut()?t("Signing out…","साइन आउट हो रहा है…"):t("Opening your account…","खाता खुल रहा है…")}</section>;
   return <><SiteNavigation path={home?"/":page} t={t} hi={hi} toggle={()=>setHi(!hi)} signedIn={!!accountName}/>
     <main className="finderMain" id="main-content">{!home?<>{page==="/guide"?<Knowledge t={t} initial={guideMedicine}/>:
-      page==="/illness"?<Illness t={t}/>:page==="/records"?<Records t={t} initialMedicines={recordDraft}/>:
+      page==="/illness"?<Illness t={t}/>:page==="/records"?(account?<Records t={t} profile={account} onAuthChange={refreshAccount} initialMedicines={recordDraft}/>:accountPending):
       page==="/plan"?<>{loadError&&<p role="alert">{t("Could not load public packs.","सरकारी पैक लोड नहीं हुए।")} <button onClick={()=>setCatalogueAttempt(v=>v+1)}>{t("Reload catalogue","सूची फिर खोलें")}</button></p>}<Planner t={t} products={products} hi={hi}/></>:
-      page==="/account"?(account?<Account t={t} profile={account} change={setAccount}/>:accountPending):
-      page==="/refills"?(account?<Refills key={account.username||"guest"} t={t} profile={account} change={setAccount} find={fromCabinet}/>:accountPending):
-      page==="/medicines"?(account?<SavedMedicines key={account.username||"guest"} t={t} profile={account} change={setAccount} products={products} guest={medicines} setGuest={setMedicines} find={fromCabinet}/>:accountPending):
+      page==="/account"?(account?<Account t={t} profile={account} change={refreshAccount}/>:accountPending):
+      page==="/refills"?(account?<Refills key={account.session_scope||"guest"} t={t} profile={account} change={refreshAccount} find={fromCabinet}/>:accountPending):
+      page==="/medicines"?(account?<SavedMedicines key={account.session_scope||"guest"} t={t} profile={account} change={applyMedicineChange} products={products} guest={medicines} setGuest={setMedicines} find={fromCabinet}/>:accountPending):
       page==="/directory"?<DirectoryPage t={t}/>:<Programmes t={t}/>}</>:<>
     <Steps current={selected||rxLines.length?2:1} t={t}/>
     <section className={"searchCard"+(query||rxLines.length?" compact":"")}><div className="searchContent"><h1>{t("Which medicine do you need?","आपको कौन सी दवा चाहिए?")}</h1>
@@ -361,7 +378,9 @@ function Finder(){
       {identity(selected)&&!selected.retired&&!selected.reference?.startsWith("rx:")&&<div className="nextAction"><button className="solid" onClick={()=>plan(selected)}>{t("Find pharmacies for this medicine","इस दवा के लिए दुकानें खोजें")} →</button><small>{t("Next, choose your quantity and PIN.","आगे अपनी मात्रा और पिन चुनें।")}</small></div>}
       <button onClick={()=>{setGuideMedicine(selected.code||selected.reference||selected.name);openSection("/guide");}}>{t("Look up uses and ingredient differences","उपयोग और घटकों का अंतर देखें")}</button>
       <button disabled={!!saved} onClick={()=>saveSelected(selected)}>{saved?t("Saved to my medicines","मेरी सूची में सहेजा गया"):t("Save to my medicines","मेरी सूची में सहेजें")}</button>
-      {saveMessage&&<p role="status">{saveMessage}</p>}
+      {saveStatus==="failed"?<p role="status">{t("Could not save. Please retry.","सहेजा नहीं गया। फिर प्रयास करें।")}</p>:
+        saveStatus&&saveStatus.scope===account?.session_scope&&saveStatus.key===medicineKey(selected)&&
+        <p role="status">{t("Saved to your account.","आपके खाते में सहेजा गया।")}</p>}
       <Speak text={selected.name+" "+(selected.composition||"")} t={t}/>
       <Availability key={medicineKey(selected)} product={selected} t={t} lines={askLines} choose={choose}/></section>:
     query.trim() && <section className="finderPanel"><h2 ref={resultsHeading} tabIndex={-1}>{t("Search results","खोज परिणाम")}</h2>

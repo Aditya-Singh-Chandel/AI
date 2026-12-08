@@ -1,5 +1,7 @@
 """Publish versioned public reference data separately from private PostgreSQL records."""
 import json
+from functools import lru_cache
+from hashlib import sha256
 from pathlib import Path
 
 from psycopg import sql
@@ -103,7 +105,77 @@ def ranked_guides(db,vector):
         ORDER BY (embedding::{ext}.vector) OPERATOR({ext}.<=>) (?::{ext}.vector),guide""",(EDITION,literal))]
 
 
-def import_public(enable_trigram=False):
+@lru_cache(maxsize=1)
+def passage_edition():
+    from knowledge_vectors import DATA
+    digest = sha256(b"dawaghar-public-lsa-v1")
+    for filename in ("medicine-knowledge.json", "scheme-guides.json", "knowledge-embeddings.json"):
+        digest.update((DATA / filename).read_bytes())
+    return digest.hexdigest()
+
+
+def vector_literal(values):
+    return "[" + ",".join(str(float(value)) for value in values) + "]"
+
+
+def passage_scores(db, vector, corpus, subject, condition, parameters):
+    if not isinstance(db, PostgresConnection) or not any(vector):
+        return None
+    if not db.execute("SELECT to_regclass('dawaghar_public.passage_vectors')").fetchone()[0]:
+        return None
+    ext = extension_schema(db, "vector")
+    if not ext:
+        return None
+    edition = passage_edition()
+    # Restrict to one ingredient or the programme guides before evaluating exact distances.
+    # A global nearest-neighbour limit could omit an eligible age-specific passage.
+    rows = db.execute(f"""SELECT passage, 1 - (embedding OPERATOR({ext}.<=>) (?::{ext}.vector)) AS score
+        FROM dawaghar_public.passage_vectors WHERE edition=? AND corpus=? AND subject=? AND ({condition})""",
+        (vector_literal(vector), edition, corpus, subject, *parameters)).fetchall()
+    if not rows and not db.execute("SELECT 1 FROM dawaghar_public.passage_vectors WHERE edition=? LIMIT 1",
+                                   (edition,)).fetchone():
+        return None
+    return {row["passage"]: row["score"] for row in rows}
+
+
+def medicine_passage_scores(db, vector, ingredient, band):
+    low, high = band["min_months"], band["max_months_exclusive"]
+    return passage_scores(db, vector, "medicine", ingredient, """
+        (min_months IS NULL AND max_months_exclusive IS NULL) OR
+        (?::integer IS NOT NULL AND ?::integer >= COALESCE(min_months,0)
+         AND (max_months_exclusive IS NULL OR ?::integer <= max_months_exclusive))""", (low, low, high))
+
+
+def scheme_passage_scores(db, vector, criteria):
+    return passage_scores(db, vector, "scheme", "programmes", """
+        ? = ANY(care) AND (required_card IS NULL OR required_card=?)
+        AND (min_months IS NULL OR ? <> 'under70')""", (criteria["care"], criteria["cover"], criteria["age"]))
+
+
+def publish_vectors(db, schema):
+    from citizen_workflow import GUIDES, guide_embedding
+    from knowledge_vectors import embedding
+    from medicine_knowledge import public_passages
+    dimension = len(embedding("")[0])
+    db.execute(sql.SQL("""CREATE TABLE IF NOT EXISTS dawaghar_public.passage_vectors(
+        edition text NOT NULL, corpus text NOT NULL, subject text NOT NULL, passage text NOT NULL,
+        min_months integer, max_months_exclusive integer, care text[], required_card text,
+        embedding {}.vector({}) NOT NULL, PRIMARY KEY(edition,corpus,subject,passage))""")
+        .format(sql.Identifier(schema), sql.Literal(dimension)))
+    edition = passage_edition()
+    if db.execute("SELECT 1 FROM dawaghar_public.passage_vectors WHERE edition=%s LIMIT 1", (edition,)).fetchone():
+        return
+    with db.cursor().copy("""COPY dawaghar_public.passage_vectors
+        (edition,corpus,subject,passage,min_months,max_months_exclusive,care,required_card,embedding) FROM STDIN""") as dest:
+        for ingredient, passage, low, high, vector in public_passages():
+            dest.write_row((edition, "medicine", ingredient, passage, low, high, None, None, vector_literal(vector)))
+        for i, guide in enumerate(GUIDES):
+            age = guide.get("min_age")
+            dest.write_row((edition, "scheme", "programmes", guide["id"], 12 * age if age else None,
+                            None, guide["care"], guide.get("card"), vector_literal(guide_embedding(i)[0])))
+
+
+def import_public(enable_trigram=False, enable_pgvector=False):
     import psycopg
     from citizen_workflow import GUIDES,guide_embedding
     from references import INDEX,PACKS,record
@@ -140,6 +212,12 @@ def import_public(enable_trigram=False):
                                 WHERE e.extname='pg_trgm'""").fetchone()[0]
             db.execute(sql.SQL("""CREATE INDEX IF NOT EXISTS brand_trigrams ON dawaghar_public.products
                 USING gin (lower(name) {}.gin_trgm_ops) WHERE kind='brand' AND payload->>'retired'='false'""").format(sql.Identifier(ext)))
+        if enable_pgvector:
+            db.execute("CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA dawaghar_public")
+        vector_extension = db.execute("""SELECT n.nspname FROM pg_catalog.pg_extension e
+            JOIN pg_catalog.pg_namespace n ON n.oid=e.extnamespace WHERE e.extname='vector'""").fetchone()
+        if vector_extension:
+            publish_vectors(db, vector_extension[0])
         counts = db.execute("""SELECT kind,count(*) FROM dawaghar_public.products WHERE edition=%s GROUP BY kind
                 UNION ALL SELECT 'edl',count(*) FROM dawaghar_public.essential WHERE edition=%s
                 UNION ALL SELECT 'schemes',count(*) FROM dawaghar_public.guides WHERE edition=%s""",(EDITION,)*3).fetchall()
@@ -152,4 +230,6 @@ if __name__=="__main__":
     load_dotenv(Path(__file__).with_name(".env"),encoding="utf-8-sig")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--enable-trigram",action="store_true",help="Create the database-local pg_trgm extension and brand spelling index")
-    print(import_public(parser.parse_args().enable_trigram))
+    parser.add_argument("--enable-pgvector",action="store_true",help="Enable pgvector in this database and index source-linked public passages")
+    args = parser.parse_args()
+    print(import_public(args.enable_trigram, args.enable_pgvector))

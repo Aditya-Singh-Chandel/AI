@@ -12,6 +12,12 @@ SQLite installations keep their data and current filenames. An operator can conf
 
 Clicking Sign out immediately closes private views. Navigating to another page or closing the tab while the server acknowledges the request preserves the pending sign-out. The next visit completes it before reading account data. A delayed sign-out for an older session leaves a newer login usable. If the network is offline, private pages offer a retry.
 
+An open prescription tab and a direct visit to `/records` follow the same sign-out decision as the cabinet. A pending sign-out hides saved prescriptions and suspends account and record reads until the server confirms it.
+
+The optional Docker PostgreSQL service persists DawaGhar on a named volume. A PostgreSQL-to-Docker move copies only the two DawaGhar schemas during a planned pause in writes. The operator changes the private connection settings after row contents and sequence positions agree. A failed copy keeps the previous connection active.
+
+On a pgvector installation, scheme questions and medicine-guide questions search stored bilingual public passages. The named ingredient, applicable age range, care setting and programme criteria govern which passages can answer. Results keep their source and the same evidence threshold in English and Hindi. Empty, unsupported and unrelated queries keep their existing outcomes. Enabling the extension again preserves private records, existing vectors and catalogue editions. SQLite and plain PostgreSQL keep local retrieval available.
+
 Verification covers both languages, narrow screens, invalid inputs, guest and signed-in paths, durable data, distinct live and sample results, and both database engines.
 
 A live lookup uses the PIN and nearby participating pharmacies. Each requested line distinguishes a fresh offer, a reported shortage, an old report and an area awaiting reports. When coverage is missing, the next step is a listed public counter with contact details. Example stock stays an explicit choice. A confirmed partner reply updates the citizen’s stock status.

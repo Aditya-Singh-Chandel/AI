@@ -78,11 +78,24 @@ Set **DAWAGHAR_DATABASE_URL** in the private `.env` to a PostgreSQL connection U
 
 For an existing SQLite installation, stop application writers, take a consistent backup and configure the destination URL. From the repository root, run `python migrate_storage.py --from-sqlite PATH_TO_BACKUP` with the project environment. The importer takes a consistent read, checks columns and row counts, preserves IDs and sequence positions, and commits all rows together. A nonempty destination is refused. Start the app on the destination and verify an existing account, its records and a partner listing before allowing writes. Keep the backup. A rollback after new writes requires reconciliation.
 
+To move an existing PostgreSQL installation into Docker, start Docker Desktop and use the project Python environment. The following commands provision a dedicated PostgreSQL 16 service with pgvector on loopback port 55432. Pause DawaGhar writers before the second command. It saves a private dump, restores the two DawaGhar schemas and checks every table's contents and every sequence before switching the host and container connections in `.env`. The copy requires PostgreSQL 16 client tools. An existing destination with records is protected against accidental overwrite.
+
+```powershell
+.\.pilot\Scripts\python.exe tools/docker_postgres.py start
+.\.pilot\Scripts\python.exe tools/docker_postgres.py migrate
+.\.pilot\Scripts\python.exe public_catalogue.py --enable-trigram --enable-pgvector
+.\start.ps1
+```
+
+The database persists in the `dawaghar-postgres16` volume and restarts with Docker. The regular application login has no PostgreSQL administrator privileges. To run the app and Redis in Docker as well, use `docker compose -f compose.yaml -f compose.postgres.yaml up --build -d --wait`. Password files and the dated migration archive stay under the ignored `.local/postgres/` directory. Its `previous.env` restores the connection settings used before the copy. Reconcile any subsequent writes before rolling back.
+
 [Citizen journey and example-stock contract](docs/CITIZEN_JOURNEY.md)
 
 Run `python public_catalogue.py` to load the dated public brand formulary, PMBI packs, UP essential-drug entries and bilingual scheme passages into a separate `dawaghar_public` schema. Import is transactional and repeatable. LangGraph routes confirmed inputs to deterministic stock, strip and scheme services. Trace uploads are disabled for this workflow. The bundled name index, local vector ranking and geographic distance calculation keep discovery available on installations without database extensions. [Reference sources](data/SOURCES.md)
 
-Use `python public_catalogue.py --enable-trigram` to install a database-local spelling index when your role can create the `pg_trgm` extension. PostgreSQL installations that already enable PostGIS or pgvector use their distance or passage-ranking functions. An optional private S3 bucket can hold the crops that citizens explicitly share with a pharmacist. Set `DAWAGHAR_REVIEW_BUCKET` to a dedicated unversioned bucket and configure the server role for bucket-version inspection and get, put and delete on `dawaghar/reviews/*`. Block public access and configure a one-day expiration rule as a backstop. Access through DawaGhar expires after 15 minutes, and an answered crop is immediately closed and queued for erasure. Installations without this setting keep temporary crops in the operational database.
+Use `python public_catalogue.py --enable-trigram --enable-pgvector` to enable the database-local extensions when the server provides them and the database role can install them. On the Docker installation the extensions are preinstalled. The importer publishes 34 medicine passages and eight programme guides as 12-dimensional pgvector values. At search time the database filters by ingredient and age, or care setting and cover, then scores eligible passages by exact cosine distance. A composite index scopes each search, and the bilingual term match keeps answers tied to source text. Re-importing the same evidence edition is safe. Installations with PostGIS can also use its distance functions.
+
+An optional private S3 bucket can hold the crops that citizens explicitly share with a pharmacist. Set `DAWAGHAR_REVIEW_BUCKET` to a dedicated unversioned bucket and configure the server role for bucket-version inspection and get, put and delete on `dawaghar/reviews/*`. Block public access and configure a one-day expiration rule as a backstop. Access through DawaGhar expires after 15 minutes, and an answered crop is immediately closed and queued for erasure. Installations without this setting keep temporary crops in the operational database.
 
 ## Develop and verify
 

@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState, type FormEvent} from "react";
 import {savePlan, type T} from "./common";
-import {SignIn} from "./account";
+import {SignIn, type Profile} from "./account";
 
 type Confirmed = {name:string; code?:string|null; reference?:string|null};
 type Medicine = Confirmed & {
@@ -11,7 +11,6 @@ type Prescription = {
   id:string; revision:number; age_band:string; prescribed_on:string|null; problem:string;
   medicines:Medicine[]; has_image:boolean; updated_at:string;
 };
-type Profile = {username:string|null; demo:boolean};
 type Props = {t:T; initialMedicines?:Confirmed[]; initialImage?:File|null};
 type SearchMatch = {record_id:string; medicine_index:number; name:string; problem:string; age_band:string};
 type EntryLine = Confirmed & {stock:string; daily:string; unit:string; date:string};
@@ -55,40 +54,14 @@ function jsonWrite(method:string,body:unknown):RequestInit {
   return {method,headers:{"Content-Type":"application/json"},body:JSON.stringify(body)};
 }
 
-export function Records(props:Props) {
+export function Records({profile,onAuthChange,...props}:Props&{profile:Profile;onAuthChange:()=>void}) {
   const {t}=props;
-  const [profile,setProfile]=useState<Profile|null>(null),[failure,setFailure]=useState(false),[attempt,setAttempt]=useState(0);
-  const lastOwner=useRef<string|null>(null),discardInitial=useRef(false);
-  useEffect(()=>{
-    let active=true,sequence=0;
-    async function check(){
-      const index=++sequence;
-      try{
-        const result=await request<Profile>("/citizen-api/me");
-        if(active&&index===sequence){
-          if(lastOwner.current&&lastOwner.current!==result.username)discardInitial.current=true;
-          lastOwner.current=result.username;setProfile(result);setFailure(false);
-        }
-      }catch{if(active&&index===sequence){setProfile(null);setFailure(true);}}
-    }
-    void check();
-    const channel="BroadcastChannel" in window?new BroadcastChannel("dawaghar-citizen-session"):null;
-    if(channel)channel.onmessage=check;
-    const visible=()=>{if(!document.hidden)void check();};
-    document.addEventListener("visibilitychange",visible);
-    window.addEventListener("focus",check);window.addEventListener("pageshow",check);
-    return ()=>{active=false;channel?.close();document.removeEventListener("visibilitychange",visible);
-      window.removeEventListener("focus",check);window.removeEventListener("pageshow",check);};
-  },[attempt]);
-  if(profile?.username&&!profile.demo)return <SignedRecords key={profile.username} {...props}
-    initialMedicines={discardInitial.current?undefined:props.initialMedicines} initialImage={discardInitial.current?null:props.initialImage}
-    username={profile.username} onAuthChange={()=>{setProfile(null);setAttempt(n=>n+1);}}/>;
+  if(profile.username&&!profile.demo)return <SignedRecords key={profile.session_scope||profile.username} {...props}
+    username={profile.username} onAuthChange={onAuthChange}/>;
   return <section className="finderPanel"><h1>{t("My prescription records","मेरे पर्चे")}</h1>
-    {failure?<><p>{t("Could not open your account.","आपका खाता नहीं खुल सका।")}</p><button onClick={()=>setAttempt(n=>n+1)}>{t("Try again","फिर कोशिश करें")}</button></>:
-      profile?<><p>{profile.demo?t("Use your own account to save prescriptions.","पर्चे सहेजने के लिए अपना निजी खाता इस्तेमाल करें।"):
+    <p>{profile.demo?t("Use your own account to save prescriptions.","पर्चे सहेजने के लिए अपना निजी खाता इस्तेमाल करें।"):
         t("Sign in to save a prescription, check your medicine supply, or find a previous record.","पर्चा सहेजने, अपनी दवा का बचा स्टॉक देखने या पुराना पर्चा खोजने के लिए साइन इन करें।")}</p>
-      <SignIn t={t} success={()=>setAttempt(n=>n+1)}/></>:
-      <p role="status">{t("Opening your records…","आपके पर्चे खुल रहे हैं…")}</p>}</section>;
+    <SignIn t={t} success={onAuthChange}/></section>;
 }
 
 function SignedRecords({t,username,initialMedicines,initialImage,onAuthChange}:Props&{username:string;onAuthChange:()=>void}) {
