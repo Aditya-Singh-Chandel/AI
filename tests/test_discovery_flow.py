@@ -1,4 +1,5 @@
 import io
+import json
 import os
 import sqlite3
 import tempfile
@@ -8,6 +9,7 @@ import wave
 from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
+import httpx
 
 from fastapi.testclient import TestClient
 
@@ -137,6 +139,23 @@ class DiscoveryFlowTests(unittest.TestCase):
         self.assertEqual(self.client.post(endpoint,content=clip.getvalue()).status_code,422)
         self.assertEqual(self.client.post("/api/voice/transcribe?language=other",content=clip.getvalue()).status_code,422)
         self.assertTrue(self.client.get("/citizen-api/references",params={"q":"paracetamol"}).json()["matches"])
+
+    def test_gemini_temporary_outage_retries_once_within_the_consented_read(self):
+        request = httpx.Request("POST","https://example.invalid/read")
+        entries = [{"text":"Paracetamol 500 mg tablets","confidence":"high"}]
+        success = httpx.Response(200,request=request,json={"candidates":[{"content":{"parts":[{"text":json.dumps(entries)}]}}]})
+        busy = httpx.Response(503,headers={"Retry-After":"0"},request=request)
+        quota = httpx.Response(429,request=request)
+        later = httpx.Response(503,headers={"Retry-After":"90"},request=request)
+        image = (Path(__file__).resolve().parents[1]/"samples/synthetic-label-500mg.png").read_bytes()
+        with patch.dict(os.environ,GEMINI_API_KEY="synthetic"):
+            for answers,expected in (([busy,success],200),([busy,busy],503),([quota],429),([later],503)):
+                with self.subTest(status=expected), patch.object(app.httpx.AsyncClient,"post",side_effect=answers) as send:
+                    read = self.client.post("/api/read-label?cloud=true",content=image)
+                    self.assertEqual(read.status_code,expected)
+                    self.assertEqual(send.await_count,len(answers))
+                    if expected==200:
+                        self.assertEqual(read.json()["lines"][0]["text"],entries[0]["text"])
 
     def test_optional_private_review_object_lifecycle(self):
         from unittest.mock import Mock

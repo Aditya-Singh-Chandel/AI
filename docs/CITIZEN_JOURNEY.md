@@ -40,6 +40,8 @@ Local Whisper small transcribed the spoken English medicine and 500 mg strength 
 
 The live Gemini check recovered both names, both strengths with units and both dosage forms from the synthetic two-line prescription. On Windows, local OCR produced zero editable drafts on the 13 published handwritten regions, both with standard reading and with enhanced contrast. The flow keeps unclear lines available for a smaller crop, manual entry or pharmacist review.
 
+A citizen's explicit Gemini reading can retry once if the provider returns a temporary server error within the request deadline. Quota, authentication, unreadable text and invalid output return immediately. A second outage leaves the original photo available for retry or local reading.
+
 ## Verification and compatibility
 
 The existing search, case filtering, authentication, stock, basket arithmetic and saved-record assertions remain release checks. The navigation checks now open the medicine list as a page, sign in on the records screen, expand the optional pack-cost estimate and use the pharmacy comparison action. The previous checks opened a saved-list dialog and a second browser tab for sign-in. The clean-install fixture includes the new storage module. The Windows verifier closes the server process tree so the venv launcher can release its temporary log.

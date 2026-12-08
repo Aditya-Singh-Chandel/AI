@@ -513,9 +513,18 @@ async def transcribe(request, cloud, top=0, bottom=100, enhance=False, shelf=Fal
     model=os.environ.get("GEMINI_MODEL","gemini-2.5-flash")
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(55,connect=8)) as client:
-            response=await client.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                                       headers={"x-goog-api-key":key},json=payload)
-            response.raise_for_status()
+            url=f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+            async with asyncio.timeout(55):
+                response=await client.post(url,headers={"x-goog-api-key":key},json=payload)
+                try:
+                    response.raise_for_status()
+                except httpx.HTTPStatusError as exc:
+                    wait = exc.response.headers.get("Retry-After","1").strip()
+                    if exc.response.status_code not in (500,502,503,504) or wait not in ("0","1","2"):
+                        raise
+                    await asyncio.sleep(int(wait))
+                    response=await client.post(url,headers={"x-goog-api-key":key},json=payload)
+                    response.raise_for_status()
             parts = response.json()["candidates"][0]["content"]["parts"]
             reading = "\n".join(p["text"].strip() for p in parts if isinstance(p.get("text"),str) and not p.get("thought")).strip()
             if not reading:
@@ -554,7 +563,7 @@ async def transcribe(request, cloud, top=0, bottom=100, enhance=False, shelf=Fal
         if status in (400,401,403,404):
             raise HTTPException(503, "Check the Gemini key, model and access")
         raise HTTPException(503, "Gemini temporarily unavailable")
-    except httpx.TimeoutException:
+    except (httpx.TimeoutException,TimeoutError):
         raise HTTPException(504, "Gemini timed out")
     except httpx.RequestError:
         raise HTTPException(503, "Cannot reach Gemini")
