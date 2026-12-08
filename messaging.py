@@ -17,15 +17,20 @@ def valid_signature(body, signature):
     digest=hmac.new(secret.encode(),body,hashlib.sha256).hexdigest()
     return hmac.compare_digest("sha256="+digest,signature)
 
-def send_request(check, medicine, units, pack, price):
+def partner_configured():
+    return all(os.getenv(name) for name in ("WA_NUMBER_ID","WA_ACCESS_TOKEN","WA_APP_SECRET",
+               "WA_VERIFY_TOKEN","WA_TEMPLATE","WA_GRAPH_VERSION"))
+
+
+def send_request(check, medicine, units, pack, price, recipient=None, prefix="dg"):
     version=os.environ["WA_GRAPH_VERSION"]
     if not re.fullmatch(r"v\d+\.\d+",version): raise ValueError("Invalid Graph API version")
     components=[{"type":"body","parameters":[{"type":"text","text":value} for value in
                  [medicine,str(units),f"INR {price/100:.2f} per {pack} tablets"]]}]
     for index,answer in enumerate(("yes","no")):
         components.append({"type":"button","sub_type":"quick_reply","index":str(index),
-                           "parameters":[{"type":"payload","payload":f"dg.{check}.{answer}"}]})
-    payload={"messaging_product":"whatsapp","to":os.environ["WA_TEST_RECIPIENT"],"type":"template",
+                           "parameters":[{"type":"payload","payload":f"{prefix}.{check}.{answer}"}]})
+    payload={"messaging_product":"whatsapp","to":recipient or os.environ["WA_TEST_RECIPIENT"],"type":"template",
              "template":{"name":os.environ["WA_TEMPLATE"],"language":{"code":os.getenv("WA_TEMPLATE_LANG","en_US")},
                          "components":components}}
     response=httpx.post(f"https://graph.facebook.com/{version}/{os.environ['WA_NUMBER_ID']}/messages",

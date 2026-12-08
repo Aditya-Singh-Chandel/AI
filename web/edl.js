@@ -48,4 +48,12 @@ function renderEdl(node,items,hi){
     else results.append(link("https://lucknow.nic.in/health/",t("Lucknow district health directory","लखनऊ ज़िला स्वास्थ्य निर्देशिका")));
   }
   select.onchange=draw;draw();
+  const details=element("details",""), summary=element("summary",t("Search the complete UP master drug list","यूपी की पूरी मास्टर दवा सूची खोजें"));
+  const input=element("input",""),searchLabel=element("label",t("Ingredient or strength (English)","घटक या शक्ति (अंग्रेज़ी)")),rows=element("div","");
+  searchLabel.append(input);details.append(summary,searchLabel,rows,link(EDL_SOURCES.master,t("Official workbook","सरकारी कार्यपुस्तिका")));node.append(details);
+  let source;
+  details.ontoggle=async()=>{if(!details.open||source)return;try{const r=await fetch("/up-edl.json");if(!r.ok)throw Error();source=await r.json();input.oninput();}catch{rows.textContent=t("Could not load the workbook.","कार्यपुस्तिका लोड नहीं हुई।");}};
+  input.oninput=()=>{rows.replaceChildren();const q=input.value.toLowerCase().trim();if(!q||!source)return;
+    for(const r of source.filter(r=>(r.name+" "+r.form+" "+r.strength).toLowerCase().includes(q)).slice(0,25))
+      rows.append(element("p",r.name+" · "+r.form+" · "+r.strength+" (#"+r.row+")"));};
 }

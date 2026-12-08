@@ -7,9 +7,10 @@ import { createRoot, type Root } from "react-dom/client";
 type Plan = { stops: number[]; allocation: number[]; total: number };
 type Evidence = {
   presentation: string; presentation_hi: string; units: number; packs: number; pack: number;
-  amount: number; age: number; status: "confirmed" | "stale" | "insufficient";
+  amount: number; age: number; status: "confirmed" | "stale" | "insufficient" | "unknown"; whole_packs?:boolean;
 };
-type Quote = {
+export type Quote = {
+  source?:string;
   quoted_at: number; frontier: Plan[];
   stores: { name: string; complete: boolean; lines: Evidence[] }[];
 };
@@ -30,13 +31,14 @@ function compareTrips(quote: Quote, extraRupees: number, budgetRupees: number | 
 type Props = { quote: Quote; hi: boolean; settings: Settings; partial?: boolean; onChange?: (d: ReturnType<typeof compareTrips> | null) => void };
 function PharmacyEvidence({ quote, t }: {quote: Quote; t: Translator}) {
   const labels = {
+    unknown: t("No current quantity","ताज़ा मात्रा अज्ञात"),
     confirmed: t("Quantity confirmed", "मात्रा पुष्ट"),
     stale: t("Expired report", "पुरानी रिपोर्ट"),
     insufficient: t("Insufficient quantity", "मात्रा कम")
   };
   return <details><summary>{t("Inspect pharmacy evidence", "दुकानों के प्रमाण देखें")} · {quote.stores.filter(s => s.complete).length}/{quote.stores.length} {t("can fill the whole basket", "दुकानों में पूरा पर्चा उपलब्ध")}</summary>
     <div className="evidence">{quote.stores.map(store => <section key={store.name}><h3>{store.name}</h3>
-      {store.lines.map((line, i) => <p key={i}>{line.presentation} · {line.units} {t("requested", "चाहिए")} · {line.packs} × {line.pack} {t("tablets", "गोलियाँ")} · {rupees(line.amount)} · {labels[line.status]} · {Math.floor(line.age / 60)} {t("min ago", "मिनट पहले")}</p>)}
+      {store.lines.map((line, i) => <p key={i}>{line.presentation} · {line.amount==null ? labels[line.status] : <>{line.units} {t("requested", "चाहिए")} · {line.packs} × {line.pack||"—"} {t("units/pack", "इकाई/पैक")} · {rupees(line.amount)} · {labels[line.status]} · {Math.floor(line.age / 60)} {t("min ago", "मिनट पहले")}</>}</p>)}
     </section>)}</div></details>;
 }
 
@@ -49,24 +51,23 @@ function PickupSlip({ quote, plan, travel, remaining, t, partial }: {
   const groups = plan.stops.map(stop => ({
     shop: quote.stores[stop].name,
     rows: quote.stores[stop].lines.flatMap((line, index) => plan.allocation[index] === stop ? [
-      t(line.presentation, line.presentation_hi) + " · " + line.units + " " + t("requested", "चाहिए") + " · " + line.packs + " × " + line.pack + " " + t("tablets", "गोलियाँ") + " · " + rupees(line.amount)
+      t(line.presentation, line.presentation_hi) + " · " + line.units + " " + t("requested", "चाहिए") + " · " + line.packs + " × " + (line.pack||"—") + " " + t("units/pack", "इकाई/पैक") + " · " + rupees(line.amount)
     ] : [])
   }));
-  const note = t("Demo stock and prices. Confirm before leaving.", "डेमो स्टॉक और कीमतें। निकलने से पहले पुष्टि करें।");
+  const note = quote.source==="partners" ? t("Partner-reported prices. Confirm before travel.","दुकान की बताई कीमत। जाने से पहले पुष्टि करें।") : t("Demo stock and prices. Confirm before leaving.", "डेमो स्टॉक और कीमतें। निकलने से पहले पुष्टि करें।");
   const total = t("Medicines + travel", "दवाएँ + किराया") + " · " + rupees(plan.total) + " + " + rupees(travel) + " = " + rupees(plan.total + travel);
   const balance = remaining === null ? "" : rupees(Math.abs(remaining)) + " " + (remaining < 0 ? t("over budget", "बजट से अधिक") : t("left in budget", "बजट में शेष"));
-  function save() {
-    const lines = ["DawaGhar · " + title, stamp + " IST", note, scope, ...groups.flatMap(group => ["", group.shop, ...group.rows]), "", total, balance];
-    saveText("DawaGhar-pickup.txt", lines);
-  }
+  const lines = ["DawaGhar · " + title, stamp + " IST", note, scope, ...groups.flatMap(group => ["", group.shop, ...group.rows]), "", total, balance];
+  function save() {saveText("DawaGhar-pickup.txt", lines);}
   return <section className="pickup"><div className="between"><h3>{title}</h3><button onClick={save}>{t("Save offline copy", "ऑफ़लाइन प्रति सहेजें")}</button></div>
+    {quote.source==="partners"&&<a href={"https://wa.me/?text="+encodeURIComponent(lines.filter(Boolean).join("\n"))} target="_blank" rel="noreferrer">{t("Share pickup summary via WhatsApp","WhatsApp पर खरीद सारांश साझा करें")}</a>}
     <small>{stamp} IST · {note}</small>{scope && <p>{scope}</p>}
     {groups.map(group => <div className="pickupShop" key={group.shop}><b>{group.shop}</b>{group.rows.map(row => <p key={row}>{row}</p>)}</div>)}
     <p className="pickupTotal">{total}</p>
   </section>;
 }
 
-function TripComparison({ quote, hi, settings, partial, onChange }: Props) {
+export function TripComparison({ quote, hi, settings, partial, onChange }: Props) {
   const t: Translator = (english, hindi) => hi ? hindi : english;
   const [firstFare, setFirstFare] = useState(String(settings.first ?? 0));
   const [validFirst, setValidFirst] = useState(true);

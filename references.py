@@ -1,5 +1,7 @@
 """Local medicine-name index and dated Uttar Pradesh pharmacy directory."""
 import difflib
+from infrastructure import cached
+from transliteration import latin, phonetic
 import gzip
 import json
 import math
@@ -61,6 +63,7 @@ def find_rows(parts, limit, title_only=False, autocomplete=False):
 
 @lru_cache(maxsize=512)
 def search_names(query, limit):
+    query = latin(query)
     query = re.sub(r"^\s*(?:g|tab|cap|inj)\.\s*", "", query, flags=re.I)
     parts = [FORMS.get(p, p) for p in tokens(query)]
     if (len(parts) > 32 or any(c.isalpha() and not c.isascii() for c in query)
@@ -96,6 +99,7 @@ def search_names(query, limit):
         "SELECT word FROM vocabulary WHERE word>=? AND word<? AND length(word) BETWEEN ? AND ?",
         (target[:2],target[:2]+"{",len(target)-2,len(target)+2))]
     near=difflib.get_close_matches(target,candidates,n=12,cutoff=.70)
+    near += [w for w in candidates if w not in near and phonetic(w)==phonetic(target)][:8]
     similar=[]
     for spelling in near:
         other=[p for p in parts if p!=target and (len(p)>1 or p.isdigit())]
@@ -132,7 +136,7 @@ def directory(pin):
         return sorted(({**r,"km":km(r)} for r in rows),key=lambda r:(r["km"] is None,r["km"] or 0,r["code"]))
     # Include nearby alternatives when a PIN has fewer than three listed counters.
     nearby=ranked(other)[:3] if len(exact)<3 else []
-    return {"pin":pin, "district":district, "known":bool(origin or exact), "as_of":AS_OF,
+    return {"pin":pin, "district":district, "known":bool(origin or exact), "as_of":AS_OF,"origin":origin_point,
             "same_pin":len(exact),"centres":ranked(exact)+nearby}
 
 
@@ -146,7 +150,7 @@ def public_packs():
 
 @router.get("/references")
 def references(q: str=Query(min_length=1,max_length=240),limit: int=Query(default=8,ge=1,le=50)):
-    return search_names(q,limit)
+    return cached("references-"+AS_OF, f"{q.strip().casefold()}|{limit}", lambda: search_names(q,limit))
 
 
 @router.get("/directory/{pin}")
@@ -154,7 +158,7 @@ def centres_for_pin(pin: str):
     if not re.fullmatch(r"[1-9]\d{5}",pin,flags=re.ASCII):
         from fastapi import HTTPException
         raise HTTPException(422,"Enter a six-digit PIN")
-    return directory(pin)
+    return cached("directory-"+AS_OF,pin,lambda:directory(pin),86400)
 
 
 @router.get("/districts")

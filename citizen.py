@@ -59,8 +59,10 @@ def routes(connect):
             CREATE TABLE IF NOT EXISTS catalogue_stock(shop INTEGER, code TEXT, packs INTEGER,
                 price INTEGER, observed REAL, PRIMARY KEY(shop,code));
         """)
+        db.execute("BEGIN IMMEDIATE")
         if "reference" not in {r[1] for r in db.execute("PRAGMA table_info(saved_medicines)")}:
             db.execute("ALTER TABLE saved_medicines ADD COLUMN reference TEXT")
+        db.commit()
 
     def user(db, cookie):
         return db.execute("""SELECT c.* FROM citizen_sessions s JOIN citizens c ON c.id=s.citizen
@@ -160,6 +162,9 @@ def routes(connect):
             db.execute("DELETE FROM saved_medicines WHERE id=? AND citizen=?", (item,row["id"]))
             return profile(db,row)
 
+    from catalogue import validate_price, area_shops, stock_rows
+    from references import PINS
+
     @router.post("/stock")
     def observe(body: Observation, x_partner: str=Header("")):
         if (bool(body.code) == bool(body.reference) or (body.code and body.code not in PRODUCTS)
@@ -170,35 +175,35 @@ def routes(connect):
             shop = account(db,x_partner)
             if not shop["active"] or body.revision != shop["revision"]:
                 raise HTTPException(409, "Reopen your published listing")
-            db.execute("INSERT OR REPLACE INTO catalogue_stock VALUES(?,?,?,?,?)",
+            if body.code in PACKS or body.reference and body.reference.startswith("in:"):
+                validate_price(body.code or body.reference,body.price,observation=True)
+            db.execute("INSERT OR REPLACE INTO catalogue_stock(shop,code,packs,price,observed) VALUES(?,?,?,?,?)",
                        (shop["id"],body.code or body.reference,body.packs,body.price,time.time()))
             db.execute("UPDATE partners SET revision=revision+1 WHERE id=?", (shop["id"],))
-        return {"revision":body.revision+1}
+        mrp=PACKS.get(body.code,{}).get("mrp")
+        return {"revision":body.revision+1,"above_published_mrp":bool(mrp and body.price>mrp),"reference_mrp":mrp}
 
     @router.get("/nearby")
     def nearby(pin: str=Query(pattern=r"^[1-9][0-9]{5}$"), code: str=Query(default="", max_length=8),
-               reference: str=Query(default="",max_length=32)):
+               reference: str=Query(default="",max_length=32), latitude: float | None=Query(None,ge=-90,le=90),
+               longitude: float | None=Query(None,ge=-180,le=180)):
         if (code and code not in PRODUCTS) or (reference and (code or not reference_by_id(reference))):
             raise HTTPException(422,"Unknown catalogue pack")
-        # Match the legacy observation only for the identical tablet and pack count.
-        legacy = {"23": (0,10), "240": (1,10), "511": (2,15), "145": (3,10), "264": (5,10)}.get(code, (-1,0))
+        if (latitude is None)!=(longitude is None):
+            raise HTTPException(422,"Enter both coordinates")
+        origin = [latitude,longitude] if latitude is not None else PINS.get(pin,{}).get("point")
         with closing(connect()) as db:
-            rows=db.execute("""SELECT p.name,p.address,p.phone,s.packs,s.price,s.observed,
-                l.packs AS old_packs,l.price AS old_price,l.observed AS old_observed FROM partners p
-                LEFT JOIN catalogue_stock s ON s.shop=p.id AND s.code=? LEFT JOIN partner_stock l ON l.shop=p.id AND l.product=? AND l.pack=?
-                WHERE p.active=1 AND p.pin=? ORDER BY p.name""",(code or reference,*legacy,pin)).fetchall()
-        now=time.time()
-        results=[]
-        for row in rows:
-            entry=dict(row)
-            for key in ("observed","packs","price"):
-                if (row["old_observed"] or 0) > (row["observed"] or 0):
-                    entry[key]=row["old_"+key]
-                del entry["old_"+key]
-            recent=entry["observed"] is not None and now-entry["observed"] < (43200 if entry["packs"] else 21600)
-            entry["status"]=("available" if entry["packs"] else "sold_out") if recent else "unconfirmed"
-            if entry["status"]!="available":
-                entry["price"]=None
-            results.append(entry)
-        return sorted(results,key=lambda x:(x["status"]!="available", x["price"] or 0, x["name"]))
+            shops = area_shops(db,pin,origin)
+            if latitude is None:
+                shops = [s for s in shops if s["pin"]==pin]
+            rows = stock_rows(db,shops,{code or reference})
+        for shop in shops:
+            row = rows.get((shop["id"],code or reference)) or {}
+            packs = row.get("packs")
+            observed = row.get("observed")
+            fresh = observed and time.time()-observed < (43200 if packs else 21600)
+            price = max(1,(row["price"]*(100-shop["discount"])+50)//100) if fresh and packs else None
+            shop.update(observed=observed,price=price,packs=packs,above_published_mrp=bool(price and code in PACKS and price>PACKS[code]["mrp"]),
+                        status=("available" if packs else "sold_out") if fresh else "unconfirmed")
+        return sorted(shops,key=lambda s:(s["status"]!="available",s["price"] or 0,s["km"] or 0,s["name"]))
     return router

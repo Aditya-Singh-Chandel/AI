@@ -16,6 +16,20 @@ Edit `.env` and restart to change settings. Windows OCR works locally with an in
 
 For each consenting pharmacy, run `.\.pilot\Scripts\python.exe invite_partner.py` on the server. The private edit link lets that pharmacy maintain its listing and stock. The optional WhatsApp integration uses one consenting test handset. Its approved template takes the presentation, requested quantity and quoted pack price, with quick replies in available/sold-out order. Configure the `WA_*` settings in `.env` and the HTTPS callback at `/api/v1/webhooks/wa`.
 
+For optional Bhashini Hindi voice-clip transcription set `BHASHINI_INFERENCE_KEY` and `BHASHINI_HINDI_ASR_SERVICE`. The browser prepares a mono recording of up to 20 seconds and asks the citizen to send it. [Bhashini ASR integration](https://bhashini-developer-portal.bhashini.co.in/docs/developer-guide/asr/quickstart)
+
+## Citizen and pharmacy workflows
+
+Start at `/` for English or Hindi search, voice input and reviewed prescription photos. The Gemini control sends the chosen image immediately. The local OCR button allows another reading of the same crop. Review names, strengths and release markers against the original before choosing a pack.
+
+* `/plan` checks each confirmed medicine using a PIN or optional GPS. Enter the requested units or whole packs. Partner reports in the PIN and within 25 km of the origin are eligible. The exact combined-trip comparison supports eight distinct items and per-item results support forty. A voluntary same-presentation comparison uses explicit oral-solid ingredients, units, strength, form and release. Pharmacist review flags apply to narrow-therapeutic-index medicines. Lower-priced Indian brands require active partner observations and comparable unit prices.
+* `/directory` locates PMBI Kendras, including offline after the directory has downloaded. Online map tiles come from OpenStreetMap on opening the map. Distances are straight-line estimates. Share an enquiry using WhatsApp after reviewing the text.
+* `/programmes` guides users to government programme contacts and the 767-row UP NHM master list. `/medicines` supports optional accounts and whole-pack refill estimates from user-entered quantities.
+* `/partners.html` with an invitation supports shelf-card photos, manual reports, catalogue-code CSVs, a standard percentage discount and a pharmacist inbox. CSV columns for catalogue stock are `code,tablets_per_pack,packs_available,pack_price_inr`. Use a PMBI code or an Indian `in:` reference. The partner confirms each photo row before publication. Stale revisions reject the entire update. The server validates known pack counts and published PMBI MRPs. Pickup holds require a pharmacist to physically set aside the medicine and confirm.
+* `/shortages.html` shows participating facility reports and the number of requested medicine lines without a fresh offer for each district. Coverage varies with pharmacy participation. The judge walkthrough remains an explicitly isolated rehearsal.
+
+Recover or revoke a pharmacy edit link on the server with `python invite_partner.py --recover SHOP_ID` or `--revoke SHOP_ID`. Confirm the operator's identity before sharing the replacement privately. Replacing a link invalidates its predecessor immediately. For live WhatsApp stock checks, configure the approved template and business credentials, then have each partner enable delivery for its published business number.
+
 ## Deployment
 
 For a single-instance deployment, copy `.env.example` to `.env` on the host if the private file does not yet exist. Set `DAWAGHAR_PUBLIC_URL` to the HTTPS origin for partner invitations and `DAWAGHAR_SECURE_COOKIE=1` behind the HTTPS proxy. Keep the default loopback binding when the proxy runs on the same host. Set the published port with `PORT`. The image includes English and Hindi Tesseract OCR.
@@ -25,6 +39,8 @@ docker compose up --build -d --wait
 docker compose ps
 docker compose exec app python invite_partner.py
 ```
+
+Compose also runs an internal Redis cache with a 96 MB memory limit. Native deployments can set `DAWAGHAR_REDIS_URL` to a private redis:// or rediss:// endpoint. Search results and public directory lookups expire. Accounts, quoted inventory, reservations and review crops use SQLite WAL in the persistent volume. Cache failures fall back to the local index. Workers sharing this host can use the same SQLite database. A multi-host write deployment requires a shared transactional database. Room events wake local listeners immediately and reconcile across workers every 12 seconds. Reviews expire after 15 minutes, rehearsal rooms after 24 hours. `DAWAGHAR_OCR_HOURLY_LIMIT` defaults to 30 Gemini calls per IP and reader session.
 
 The health endpoint at `/healthz` reads from SQLite. Native installations use `DAWAGHAR_DB`, which accepts a file path. Compose stores `/data/pilot.sqlite3` in the named volume selected by `DAWAGHAR_VOLUME`. Keep the same volume across releases. A fresh volume starts empty. To migrate an existing native database, take a consistent SQLite backup and restore it into that volume with the app stopped and the database writable by the container's app user. Keep private backups before updates. Removing the volume removes its records. [Docker volume lifecycle](https://docs.docker.com/engine/storage/volumes/)
 
@@ -41,6 +57,7 @@ npx.cmd playwright-core install chromium
 
 | Purpose | Reference |
 |---|---|
+| Full-catalogue release, measured checks and slide evidence | [Citizen and partner workflow results](docs/FINDER_CONTRACT.md) |
 | Tests, independent review, live checks and measured results | [Testing guide](tests/README.md) |
 | Architecture, walkthrough and worked basket example | [Owner guide](docs/OWNER_GUIDE.md) |
 | OCR evidence, source papers and reproduction | [Handwriting evaluation](docs/HANDWRITING_INDIA.md) |

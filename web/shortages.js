@@ -39,8 +39,10 @@ function render(){
   $("rows").replaceChildren();$("export").disabled=!report;
   followUp(report?visible():[]);
   if(!report)return;
+  $("network").textContent=room?t("Simulated reporting network","काल्पनिक नेटवर्क"):t("Participating pharmacies","सहभागी दुकानें");
   const counts=report.responding+" / "+report.participating;
   $("message").textContent=t("District reporting coverage","ज़िले की रिपोर्ट भागीदारी")+" · "+counts+" · "+t("An unanswered request stays unknown.","जवाब न मिलने पर स्थिति अज्ञात रहती है।");
+  if(!room)$("message").textContent+=" · "+t("Search lines without a confirmed offer","बिना पुष्ट स्टॉक वाली खोजें")+" "+report.without_confirmed_offer+" / "+report.search_lines;
   for(const r of visible()){
     const tr=document.createElement("tr");
     for(const value of [(hindi?r.hi:r.name)+" "+r.strength,facilityName(r.facility_type),r.responding?r.sold_out:"—",r.responding+" / "+r.participating,r.last_reply?new Date(r.last_reply*1000).toLocaleTimeString(hindi?"hi-IN":"en-IN"):"—"]){
@@ -53,7 +55,7 @@ async function refresh(){
   const id=++version;
   report=null;render();$("message").textContent=t("Checking reports…","रिपोर्ट जाँची जा रही हैं…");
   try{
-    const params=new URLSearchParams({room,district:"Lucknow",window_hours:$("hours").value});
+    const params=new URLSearchParams({room,district:$("district").value||"Lucknow",window_hours:$("hours").value});
     const r=await fetch("/api/v1/govt/shortages?"+params,{cache:"no-store"});
     if(!r.ok)throw Error();const data=await r.json();if(id!==version)return;report=data;render();
   }catch{if(id===version){report=null;render();$("message").textContent=t("Open this view from an active DawaGhar session.","सक्रिय डेमो सत्र से यह पेज खोलें।");}}
@@ -62,7 +64,9 @@ $("hours").onchange=refresh;$("kind").onchange=render;$("lang").onclick=()=>{hin
 $("export").onclick=()=>{
   const fields=["district","tehsil","facility_type","name","strength","participating","responding","sold_out","last_reply","window_hours","as_of","source"];
   const csv=[fields,...visible().map(r=>fields.map(k=>(k==="sold_out"&&!r.responding)?"":(r[k]??report[k]??"")))].map(row=>row.map(s=>'"'+String(s).replaceAll('"','""')+'"').join(",")).join("\r\n");
-  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="Lucknow-simulated-stock-reports.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download=report.district+"-stock-reports.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
-render();refresh();
+$("district").add(new Option("Lucknow","Lucknow"));$("district").disabled=!!room;
+if(!room)fetch("/citizen-api/districts").then(r=>r.json()).then(ds=>{$("district").replaceChildren(...ds.map(d=>new Option(d,d,false,d==="Lucknow")));}).catch(()=>{});
+$("district").onchange=refresh;render();refresh();
 if(room){const stream=new EventSource("/api/"+encodeURIComponent(room)+"/events");stream.onmessage=refresh;window.addEventListener("pagehide",()=>stream.close());}

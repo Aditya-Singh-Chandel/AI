@@ -123,11 +123,21 @@ function showCallList(calls){
 const columns="product_id,tablets_per_pack,packs_available,pack_price_inr";
 function operator(){
   $("content").innerHTML='<form id="profile" class="panel partnerForm">'+field("name",tr("Pharmacy name","दुकान का नाम"))+field("address",tr("Public address","सार्वजनिक पता"))+field("pin",tr("PIN code","पिन कोड"),"text",'pattern="[1-9][0-9]{5}"')+field("phone",tr("Public mobile (+91…)","सार्वजनिक मोबाइल (+91…)"),"tel")+field("latitude",tr("Latitude","अक्षांश"),"number",'min="-90" max="90" step="any"')+field("longitude",tr("Longitude","देशांतर"),"number",'min="-180" max="180" step="any"')+'<label><input type="checkbox" name="consent" '+(profile.active?"checked":"")+'>'+tr("List this shop, contact details and stock publicly","दुकान, संपर्क और स्टॉक सार्वजनिक करें")+'</label><button>'+tr("Save listing","विवरण सहेजें")+'</button></form><form id="inventory" class="panel partnerForm"><h2>'+tr("Stock observation","स्टॉक रिपोर्ट")+'</h2><label>'+tr("Medicine","दवा")+'<select name="product">'+options()+'</select></label>'+field("pack",tr("Tablets per pack","प्रति पैक गोलियाँ"),"number",'min="1" max="999"')+field("packs",tr("Packs available (0 if sold out)","उपलब्ध पैक (खत्म होने पर 0)"),"number",'min="0" max="100000"')+field("price",tr("Price per pack in rupees","प्रति पैक कीमत"),"number",'min=".01" step=".01"')+'<button class="primary">'+tr("Confirm current stock","वर्तमान स्टॉक की पुष्टि करें")+'</button></form><section class="panel stack"><h2>'+tr("Bulk stock update","एक साथ स्टॉक भरें")+'</h2><p>'+text(columns)+'</p><small>'+catalog.map(c=>c.id+' = '+text(medicine(c))).join(" · ")+'</small><input type="file" id="file" accept=".csv"><button id="upload">'+tr("Confirm CSV observations","CSV रिकॉर्ड की पुष्टि करें")+'</button></section>';
+  const listing=$("profile"), settings=document.createElement("div");
+  settings.innerHTML=field("discount",tr("Standard discount on reported prices (%)","दर्ज कीमतों पर दुकान की छूट (%)"),"number",'min="0" max="99"')+'<label>'+tr("Facility type","संस्थान का प्रकार")+'<select name="facility_kind">'+["Private","Jan Aushadhi","PHC","CHC","DH"].map(k=>'<option '+(profile.facility_kind===k?"selected":"")+'>'+k+'</option>').join("")+'</select></label><label><input type="checkbox" name="whatsapp" '+(profile.whatsapp?"checked":"")+'>'+tr("Receive stock checks on this business WhatsApp number","इस व्यावसायिक WhatsApp नंबर पर स्टॉक अनुरोध लें")+'</label>';
+  const districtLabel=document.createElement("label"),district=document.createElement("select");
+  districtLabel.textContent=tr("UP district","उत्तर प्रदेश का ज़िला");district.name="district";
+  district.add(new Option(tr("Use PIN district","पिन से ज़िला चुनें"),""));districtLabel.append(district);settings.append(districtLabel);
+  if(profile.district)district.add(new Option(profile.district,profile.district,true,true));
+  fetch("/citizen-api/districts").then(r=>r.json()).then(names=>{for(const name of names)if(name!==profile.district)district.add(new Option(name,name));}).catch(()=>{});
+  listing.insertBefore(settings,listing.querySelector("button"));
   const packForm=document.createElement("form");
   packForm.className="panel partnerForm";
   packForm.innerHTML='<h2>'+tr("Publish a catalogue pack","सूची के पैक का स्टॉक भरें")+'</h2><label>'+tr("Find the exact product","सही उत्पाद खोजें")+'<input name="query" type="search"></label><label>'+tr("Catalogue pack","सूची का पैक")+'<select name="code" required></select></label><label>'+tr("Packs on shelf","उपलब्ध पैक")+'<input name="packs" type="number" min="0" max="100000" required></label><label>'+tr("Rupees per pack","प्रति पैक रुपये")+'<input name="price" type="number" min=".01" max="100000" step=".01" required></label><button>'+tr("Publish observation","स्टॉक प्रकाशित करें")+'</button>';
   $("inventory").after(packForm);
+  const priceLimits=new Map();
   fetch("/citizen-api/packs").then(r=>r.json()).then(({products})=>{
+    products.forEach(p=>priceLimits.set(p.code,p.mrp));
     let version=0, timer;
     function choices(){
       const seq=++version;
@@ -157,19 +167,23 @@ function operator(){
   packForm.onsubmit=async e=>{
     e.preventDefault();
     const {code,packs,price}=Object.fromEntries(new FormData(packForm));
+    const mrp=priceLimits.get(code);
+    if(mrp&&Number(price)*100>mrp&&!window.confirm(tr("Above the published PMBI MRP. Verify the printed pack and decimal before recording this observation.","प्रकाशित पीएमबीआई एमआरपी से अधिक। रिकॉर्ड करने से पहले पैक और दशमलव जाँचें।")+" "+rupees(mrp)))return;
     const r=await fetch("/citizen-api/stock",{method:"POST",headers:{"Content-Type":"application/json","X-Partner":token},
       body:JSON.stringify({...((code.includes(":"))?{reference:code}:{code}),packs:Number(packs),price:Math.round(Number(price)*100),revision})});
-    if(!r.ok){notice(tr("Could not publish. Reopen the desk and check the listing.","प्रकाशित नहीं हुआ। डेस्क फिर खोलकर दुकान की जाँच करें।"));return;}
-    revision=(await r.json()).revision;notice(tr("Catalogue pack published. Citizens can check it by PIN.","पैक प्रकाशित हुआ। नागरिक पिन कोड से इसकी जाँच कर सकते हैं।"));
+    if(!r.ok){const problem=await r.json();notice(typeof problem.detail==="string"?problem.detail:tr("Could not publish. Reopen the desk and check the listing.","प्रकाशित नहीं हुआ। डेस्क फिर खोलकर दुकान की जाँच करें।"));return;}
+    revision=(await r.json()).revision;profile=await request("account");displayInventory();notice(tr("Catalogue pack published. Citizens can check it by PIN.","पैक प्रकाशित हुआ। नागरिक पिन कोड से इसकी जाँच कर सकते हैं।"));
   };
   $("profile").onsubmit=async e=>{
-    e.preventDefault();const d=Object.fromEntries(new FormData(e.target));d.opted_in=e.target.consent.checked;
+    e.preventDefault();const d=Object.fromEntries(new FormData(e.target));d.opted_in=e.target.consent.checked;d.whatsapp=e.target.whatsapp.checked;
     await request("profile",d);profile=await request("account");notice(tr("Listing saved.","दुकान का विवरण सहेजा गया।"));
   };
   function displayInventory(){
-    $("results").innerHTML=profile.inventory.length?'<article class="store"><h2>'+tr("Your latest observations","आपके नवीनतम रिकॉर्ड")+'</h2>'+profile.inventory.map(r=>'<div class="entry"><span>'+text(medicine(catalog[r.product]))+'<small>'+new Date(r.observed*1000).toLocaleString(hi?"hi-IN":"en-IN")+'</small></span><b>'+r.packs+' × '+r.pack+' · '+rupees(r.price)+' / '+tr("pack","पैक")+'</b></div>').join("")+'</article>':"";
+    const all=[...profile.inventory.map(r=>({...r,title:medicine(catalog[r.product])})),...(profile.catalogue_stock||[]).map(r=>({...r,title:r.name+" · "+r.code}))];
+    $("results").innerHTML=all.length?'<article class="store"><h2>'+tr("Your latest observations","आपके नवीनतम रिकॉर्ड")+'</h2>'+all.map(r=>'<div class="entry"><span>'+text(r.title)+'<small>'+new Date(r.observed*1000).toLocaleString(hi?"hi-IN":"en-IN")+'</small></span><b>'+r.packs+' × '+(r.pack||tr('catalogue pack','सूची पैक'))+' · '+rupees(r.price)+' / '+tr("pack","पैक")+'</b></div>').join("")+'</article>':"";
   }
   displayInventory();
+  mountPartnerTools({token,tr,request,notice,revision:()=>revision,refresh:async()=>{profile=await request("account");revision=profile.revision;displayInventory();}});
   async function upload(csv){const data=await request("inventory",{csv_text:csv,revision});profile=await request("account");revision=profile.revision;displayInventory();notice(tr("Stock observations saved","स्टॉक रिकॉर्ड सहेजे गए")+" · "+data.saved);}
   $("inventory").onsubmit=async e=>{e.preventDefault();const d=new FormData(e.target);await upload(columns+"\n"+["product","pack","packs","price"].map(k=>d.get(k)).join(","));};
   $("upload").onclick=async()=>{const f=$("file").files[0];if(!f||f.size>32000){notice(tr("Select a CSV under 32 KB.","32 KB से छोटी CSV चुनें।"));return;}await upload(await f.text());};

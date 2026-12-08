@@ -1,8 +1,13 @@
 services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory", "96mb", "--maxmemory-policy", "allkeys-lru", "--save", "", "--appendonly", "no"]
+    restart: unless-stopped
   app:
     build: .
     env_file: ${DAWAGHAR_ENV_FILE:-.env}
     environment:
+      DAWAGHAR_REDIS_URL: redis://redis:6379/0
       PORT: "8000"
       DAWAGHAR_DB: /data/pilot.sqlite3
       DAWAGHAR_PUBLIC_URL: ${DAWAGHAR_PUBLIC_URL:-http://127.0.0.1:${PORT:-8766}}

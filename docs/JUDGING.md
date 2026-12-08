@@ -2,6 +2,8 @@
 
 The participant guide sets the build window at **11:00 AM IST on 8 December to 11:00 AM IST on 9 December 2026**. Page 2 allows an existing project and limits the demo and submission to features newly developed during the event. The 7 December repository, handwriting changes and recordings are preparation. The organizer will announce the slides/docs submission format on the day. Registration is at 8:00 AM IST on 8 December at IIIT Lucknow. Bring the Luma QR, eligibility proof, laptop, charger and adapters.
 
+The December 8 implementation and measured results are recorded in the [citizen and partner workflow evidence](FINDER_CONTRACT.md). It includes the reviewed shelf-card importer, live Gemini upload check, multi-pharmacy comparison and the observed handwriting limits.
+
 ## Files for the team
 
 | File | Use |

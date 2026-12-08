@@ -9,6 +9,12 @@
 !partners.py
 !messaging.py
 !reviews.py
+!infrastructure.py
+!presentations.py
+!catalogue.py
+!transliteration.py
+!partner_requests.py
+!district_reports.py
 !invite_partner.py
 !web/
 !web/**

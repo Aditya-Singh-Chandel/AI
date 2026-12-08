@@ -21,6 +21,10 @@ class Pharmacy(BaseModel):
     latitude: float = Field(ge=-90, le=90)
     longitude: float = Field(ge=-180, le=180)
     opted_in: bool
+    district: str | None = Field(None,max_length=60)
+    whatsapp: bool = False
+    discount: int = Field(default=0,ge=0,le=99)
+    facility_kind: str = Field(default='Private',pattern=r'^(Private|Jan Aushadhi|PHC|CHC|DH)$')
 
 
 class Upload(BaseModel):
@@ -29,14 +33,18 @@ class Upload(BaseModel):
 
 
 class RequestedItem(BaseModel):
-    product: int = Field(ge=0)
+    product: int | str
+    whole_packs: bool = False
     units: int = Field(ge=1, le=999)
 
 
 class Trip(BaseModel):
     include_call_list: bool = False
     pin: str = Field(pattern=r"^[1-9][0-9]{5}$")
-    items: list[RequestedItem] = Field(min_length=1, max_length=6)
+    items: list[RequestedItem] = Field(min_length=1, max_length=40)
+    substitutes: bool = False
+    latitude: float | None = Field(None,ge=-90,le=90)
+    longitude: float | None = Field(None,ge=-180,le=180)
 
 
 def digest(token):
@@ -94,7 +102,7 @@ def parse_inventory(value, catalog):
 def partner_rows(connect, pin):
     with closing(connect()) as db:
         return db.execute("""SELECT p.id,p.name,p.address,p.phone,p.latitude,p.longitude,
-                                  s.product,s.pack,s.packs,s.price,s.observed
+                                  s.product,s.pack,s.packs,MAX(1,(s.price*(100-p.discount)+50)/100) AS price,s.observed
                            FROM partners p LEFT JOIN partner_stock s ON s.shop=p.id
                            WHERE p.pin=? AND p.active=1 ORDER BY p.id""",(pin,)).fetchall()
 
@@ -178,18 +186,24 @@ def routes(connect, catalog):
     def profile(x_partner: str = Header(default="")):
         with closing(connect()) as db:
             row = account(db, x_partner)
-            result={k: row[k] for k in ("name","address","pin","phone","latitude","longitude","active","revision")}
+            result={k: row[k] for k in ("name","address","pin","phone","latitude","longitude","active","revision","discount","facility_kind","whatsapp","district")}
             result["inventory"]=[dict(r) for r in db.execute(
                 "SELECT product,pack,packs,price,observed FROM partner_stock WHERE shop=? ORDER BY product",(row["id"],))]
+            from presentations import product
+            result["catalogue_stock"] = [{**dict(r),"name":(product(r["code"]) or {}).get("name",r["code"])} for r in db.execute(
+                "SELECT code,pack,packs,price,observed FROM catalogue_stock WHERE shop=? ORDER BY code",(row["id"],))]
             return result
 
     @router.post("/profile")
     def save_profile(profile: Pharmacy, x_partner: str = Header(default="")):
+        from references import DISTRICTS
+        if profile.district and profile.district not in DISTRICTS:
+            raise HTTPException(422,"Unknown UP district")
         with closing(connect()) as db, db:
             row = account(db, x_partner)
-            db.execute("""UPDATE partners SET name=?,address=?,pin=?,phone=?,latitude=?,longitude=?,active=?
+            db.execute("""UPDATE partners SET name=?,address=?,pin=?,phone=?,latitude=?,longitude=?,active=?,discount=?,facility_kind=?,whatsapp=?,district=?
                           WHERE id=?""",(profile.name.strip(),profile.address.strip(),profile.pin,profile.phone,
-                                         profile.latitude,profile.longitude,profile.opted_in,row["id"]))
+                                         profile.latitude,profile.longitude,profile.opted_in,profile.discount,profile.facility_kind,profile.whatsapp,profile.district or None,row["id"]))
         return {"saved": True}
 
     @router.post("/inventory")
@@ -199,6 +213,11 @@ def routes(connect, catalog):
             row = account(db, x_partner)
             if not row["active"]: raise HTTPException(409,"Publish your pharmacy profile first")
             if row["revision"] != upload.revision: raise HTTPException(409,"Inventory changed. Reopen the desk before confirming.")
+            if upload.csv_text.lstrip().startswith("code,"):
+                from catalogue import publish_csv
+                count = publish_csv(db,row["id"],upload.csv_text)
+                db.execute("UPDATE partners SET revision=revision+1 WHERE id=?", (row["id"],))
+                return {"saved":count,"revision":upload.revision+1}
             rows = parse_inventory(upload.csv_text, catalog)
             now = time.time()
             db.executemany("INSERT OR REPLACE INTO partner_stock VALUES(?,?,?,?,?,?)",
@@ -215,7 +234,7 @@ def routes(connect, catalog):
             raise HTTPException(422,"Invalid location")
         with closing(connect()) as db:
             rows=db.execute("""SELECT p.name,p.address,p.phone,p.latitude,p.longitude,
-                                      s.pack,s.packs,s.price,s.observed FROM partners p
+                                      s.pack,s.packs,CASE WHEN s.price IS NOT NULL THEN MAX(1,(s.price*(100-p.discount)+50)/100) END AS price,s.observed FROM partners p
                                LEFT JOIN partner_stock s ON s.shop=p.id AND s.product=?
                                WHERE p.active=1 AND p.pin=?""",(product,pin)).fetchall()
         offers=[]
@@ -242,7 +261,20 @@ def routes(connect, catalog):
     @router.post("/trip")
     def trip(request: Trip):
         products = [item.product for item in request.items]
-        if max(products)>=len(catalog) or len(products)!=len(set(products)):
+        if all(isinstance(p,str) for p in products):
+            from catalogue import BasketRequest, Item, quote
+            from pydantic import ValidationError
+            try:
+                body=BasketRequest(pin=request.pin,latitude=request.latitude,longitude=request.longitude,
+                        substitutes=request.substitutes,items=[Item(key=i.product,units=i.units,whole_packs=i.whole_packs) for i in request.items])
+            except ValidationError:
+                raise HTTPException(422,"Check catalogue identifiers, coordinates and duplicate lines")
+            with closing(connect()) as db, db:
+                result=quote(db,body)
+            plans=result["frontier"]
+            return {**result,"fewest":plans[0] if plans else None,"cheapest":plans[-1] if plans else None}
+        if (any(not isinstance(p,int) for p in products) or min(products)<0 or max(products)>=len(catalog)
+                or len(products)!=len(set(products))):
             raise HTTPException(422,"Select distinct catalogue items")
         rows = partner_rows(connect, request.pin)
         now = time.time()
