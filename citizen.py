@@ -200,7 +200,7 @@ def routes(connect, read_photo_bytes, prepare_image):
             db.execute("DELETE FROM saved_medicines WHERE id=? AND citizen=?", (item,row["id"]))
             return profile(db,row)
 
-    from catalogue import validate_price, area_shops, stock_rows, stock_replies
+    from catalogue import INVENTORY_FRESH_SECONDS, validate_price, area_shops, stock_rows, stock_replies
     from references import PINS
 
     @router.post("/stock")
@@ -232,23 +232,25 @@ def routes(connect, read_photo_bytes, prepare_image):
         if (latitude is None)!=(longitude is None):
             raise HTTPException(422,"Enter both coordinates")
         origin = [latitude,longitude] if latitude is not None else PINS.get(pin,{}).get("point")
+        now = time.time()
         with closing(connect()) as db:
             shops = area_shops(db,pin,origin)
             if latitude is None and not nearby_pins:
                 shops = [s for s in shops if s["pin"]==pin]
             rows = stock_rows(db,shops,{code or reference})
-            replies = stock_replies(db,shops,{code or reference},time.time()) if code or reference else {}
+            replies = stock_replies(db,shops,{code or reference},now) if code or reference else {}
         for shop in shops:
             row = rows.get((shop["id"],code or reference)) or {}
             packs = row.get("packs")
             observed = row.get("observed")
-            fresh = observed and time.time()-observed < (43200 if packs else 21600)
+            fresh = observed and now-observed < (INVENTORY_FRESH_SECONDS if packs else 21600)
             price = discounted_price(row["price"],shop["discount"]) if fresh and packs else None
             shop.update(observed=observed,price=price,packs=packs,above_published_mrp=bool(price and code in PACKS and price>PACKS[code]["mrp"]),
                         status=("available" if packs else "sold_out") if fresh else "unconfirmed")
             reply = replies.get((shop["id"],code or reference,1,True))
             if reply and reply["answered"] > (observed or 0):
-                shop.update(status="available" if reply["available"] else "declined", price=None, packs=None,
+                status = {"reported":"available", "declined":"declined", "stale":"unconfirmed"}[reply["status"]]
+                shop.update(status=status, price=None, packs=None,
                             above_published_mrp=False, observed=reply["answered"])
         return sorted(shops,key=lambda s:(s["status"]!="available",s["price"] or 0,s["km"] or 0,s["name"]))
     from patient_records import routes as patient_routes

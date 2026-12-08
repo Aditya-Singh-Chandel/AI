@@ -45,7 +45,7 @@ def apply_reply(db, row, answer):
     db.execute("""UPDATE partner_requests SET state=?,answer_key=?,image=NULL,hold_code=?,expires=? WHERE id=?""",
         (state,answer.key if row["kind"]=="review" else None,
          secrets.token_hex(4).upper() if hold else None,now+5400 if hold else row["expires"],row["id"]))
-    if row["kind"]=="stock":
+    if row["kind"]=="stock" or (row["kind"]=="hold" and not answer.available):
         db.execute("INSERT INTO partner_stock_reports VALUES(?,?,?,?,?)",(row["id"],row["shop"],row["key"],int(answer.available),now))
     return True
 

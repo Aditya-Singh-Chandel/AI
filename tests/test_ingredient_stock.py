@@ -1,5 +1,6 @@
 import sqlite3
 import tempfile
+import time
 import unittest
 from contextlib import closing
 from pathlib import Path
@@ -34,8 +35,8 @@ class IngredientStockTests(unittest.TestCase):
         self.client.post("/partner-api/profile", headers=headers, json=profile).raise_for_status()
         return headers
 
-    def publish(self, headers, csv):
-        self.client.post("/partner-api/inventory", headers=headers, json={"revision":0,
+    def publish(self, headers, csv, revision=0):
+        self.client.post("/partner-api/inventory", headers=headers, json={"revision":revision,
                          "csv_text":"code,tablets_per_pack,packs_available,pack_price_inr\n" + csv}).raise_for_status()
 
     def compare(self, key):
@@ -114,3 +115,54 @@ class IngredientStockTests(unittest.TestCase):
         self.assertEqual(chosen["stores"][0]["lines"][0]["key"],"in:84037")
         self.assertEqual(chosen["frontier"][0]["total"],6000)
         self.assertFalse(self.basket("in:199522",substitutes=True)["frontier"])
+
+    def test_declined_pickup_suppresses_the_older_price_even_after_ticket_cleanup(self):
+        headers = self.pharmacy()
+        self.publish(headers, "23,10,5,4.00")
+        params = {"pin":self.pin,"code":"23","nearby_pins":"true"}
+        shop, = self.client.get("/citizen-api/nearby", params=params).json()
+        self.assertEqual(shop["price"], 400)
+        for key, available, expected in [("2060", True, "held"), ("23", False, "sold_out")]:
+            check = {"shop":shop["id"], "key":key, "units":1, "whole_packs":True, "hold":True}
+            ticket = self.client.post("/citizen-api/check", json=check).json()["ticket"]
+            entry = self.client.get("/partner-api/inbox", headers=headers).json()[0]
+            self.client.post(f"/partner-api/inbox/{entry['id']}", headers=headers,
+                             json={"available":available,"hold":True}).raise_for_status()
+            state = self.client.get("/citizen-api/ticket", headers={"X-Ticket":ticket}).json()
+            self.assertEqual(state["state"], expected)
+            self.assertEqual(bool(state["hold_code"]), available)
+        self.assertEqual(self.basket("2060")["stores"][0]["lines"][0]["status"], "unknown")
+        for advance, line_status, shop_status in [(0, "declined", "declined"), (7201, "stale", "unconfirmed")]:
+            with patch("time.time", return_value=time.time()+advance):
+                app.cleanup()
+                quote = self.basket("23")
+                line, = quote["stores"][0]["lines"]
+                self.assertEqual((line["status"], line["price"], quote["frontier"]), (line_status, None, []))
+                nearby, = self.client.get("/citizen-api/nearby", params=params).json()
+                self.assertEqual((nearby["status"], nearby["price"]), (shop_status, None))
+                self.assertFalse(self.compare("23")["local_offers"])
+                self.assertEqual(self.basket("23",units=2)["frontier"][0]["total"], 800)
+                if advance:
+                    self.assertEqual(self.client.get("/citizen-api/ticket", headers={"X-Ticket":ticket}).status_code, 404)
+                    self.publish(headers, "23,10,4,4.25", revision=1)
+                    self.assertEqual(self.basket("23")["frontier"][0]["total"], 425)
+                    self.assertEqual(self.client.get("/citizen-api/nearby", params=params).json()[0]["price"], 425)
+
+    def test_late_reply_stays_current_for_two_hours_after_the_pharmacy_answers(self):
+        headers = self.pharmacy()
+        params = {"pin":self.pin,"code":"23","nearby_pins":"true"}
+        shop, = self.client.get("/citizen-api/nearby", params=params).json()
+        start = time.time()
+        check = {"shop":shop["id"],"key":"23","units":1,"whole_packs":True}
+        ticket = self.client.post("/citizen-api/check", json=check).json()["ticket"]
+        with patch("time.time", return_value=start+7000):
+            entry, = self.client.get("/partner-api/inbox", headers=headers).json()
+            self.client.post(f"/partner-api/inbox/{entry['id']}", headers=headers, json={"available":True}).raise_for_status()
+        for elapsed, expected in [(7300, "reported"), (14200, "stale"), (51000, "unknown")]:
+            with patch("time.time", return_value=start+elapsed):
+                app.cleanup()
+                self.assertEqual(self.client.get("/citizen-api/ticket", headers={"X-Ticket":ticket}).status_code, 404)
+                self.assertEqual(self.client.get("/partner-api/inbox", headers=headers).json(), [])
+                quote = self.basket("23")
+                self.assertEqual(quote["stores"][0]["lines"][0]["status"], expected)
+                self.assertFalse(quote["frontier"])

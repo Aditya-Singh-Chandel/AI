@@ -85,6 +85,17 @@ def main():
                 label = client.get("/citizen-api/alternatives",params={"key":"2060","pin":"226001"}).json()
                 lower = next(r for r in label["related"] if r["product"]["code"]=="23")
                 assert lower["kind"]=="different_strength" and lower["offer"]["price"] in (550,600)
+                hold = {"shop":check["shop"],"key":"23","units":1,"whole_packs":True,"hold":True}
+                receipt = client.post("/citizen-api/check", json=hold)
+                receipt.raise_for_status()
+                waiting = httpx.get(b+"/partner-api/inbox", headers=partner).json()
+                request = next(row for row in waiting if row["state"]=="pending" and row["kind"]=="hold")
+                httpx.post(b+"/partner-api/inbox/"+str(request["id"]), headers=partner, json={"available":False}).raise_for_status()
+                assert client.get("/citizen-api/ticket",headers={"X-Ticket":receipt.json()["ticket"]}).json()["state"]=="sold_out"
+                offer = client.post("/citizen-api/basket/refresh",json={"pin":"226001",
+                                    "items":[{"key":"23","units":1,"whole_packs":True}]}).json()
+                assert offer["stores"][0]["lines"][0]["status"]=="declined" and not offer["frontier"]
+                assert client.get("/citizen-api/nearby",params={"pin":"226001","code":"23"}).json()[0]["price"] is None
                 enquiry = client.post("/citizen-api/check",json={"shop":check["shop"],"key":"2060","units":1,"whole_packs":True})
                 enquiry.raise_for_status()
                 message = next(r for r in httpx.get(b+"/partner-api/inbox",headers=partner).json() if r["key"]=="2060")

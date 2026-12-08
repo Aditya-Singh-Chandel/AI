@@ -40,9 +40,14 @@ def cleanup():
     with closing(connect()) as db, db:
         if not DATABASE_URL:
             db.execute("PRAGMA secure_delete=ON")
-        db.execute("DELETE FROM line_reviews WHERE expires<=?",(time.time(),))
-        db.execute("DELETE FROM partner_requests WHERE expires<=?",(time.time(),))
-        db.execute("DELETE FROM partner_stock_reports WHERE answered<?",(time.time()-168*3600,))
+        now = time.time()
+        db.execute("DELETE FROM line_reviews WHERE expires<=?", (now,))
+        # Keep quantity evidence until the price it superseded has also become stale.
+        db.execute("""DELETE FROM partner_requests WHERE expires<=? AND NOT EXISTS (
+            SELECT 1 FROM partner_stock_reports r WHERE r.request_id=partner_requests.id AND r.answered>?)""",
+            (now, now-INVENTORY_FRESH_SECONDS))
+        db.execute("UPDATE partner_requests SET secret=NULL WHERE expires<=? AND secret IS NOT NULL", (now,))
+        db.execute("DELETE FROM partner_stock_reports WHERE answered<?",(now-168*3600,))
         purge_rooms(db)
 
 
@@ -610,7 +615,7 @@ app.include_router(review_routes(connect, room_exists, authorize, read_photo_byt
 app.include_router(routes(connect, CATALOG))
 app.include_router(citizen_routes(connect, read_photo_bytes, prepare_image))
 app.include_router(reference_routes)
-from catalogue import routes as catalogue_routes
+from catalogue import INVENTORY_FRESH_SECONDS, routes as catalogue_routes
 app.include_router(catalogue_routes(connect))
 from partner_requests import routes as request_routes, webhook_reply
 app.include_router(request_routes(connect,read_photo_bytes,prepare_image,transcribe))

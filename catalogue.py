@@ -21,6 +21,8 @@ PIN_DISTRICTS = defaultdict(set)
 for centre in CENTRES:
     PIN_DISTRICTS[centre["pin"]].add(centre["district"])
 LEGACY = {"23": (0,10), "240": (1,10), "511": (2,15), "145": (3,10), "264": (5,10)}
+INVENTORY_FRESH_SECONDS = 12 * 3600
+REPLY_FRESH_SECONDS = 2 * 3600
 
 
 def district_for(pin):
@@ -173,10 +175,11 @@ def stock_replies(db, shops, keys, now):
     ids = [s["id"] for s in shops]
     places = ",".join("?" for _ in ids)
     codes = ",".join("?" for _ in keys)
-    rows = db.execute(f"""SELECT r.shop,r.key,q.units,q.whole_packs,r.available,r.answered
+    rows = db.execute(f"""SELECT r.shop,r.key,q.units,q.whole_packs,r.answered,
+        CASE WHEN r.answered<=? THEN 'stale' WHEN r.available=1 THEN 'reported' ELSE 'declined' END AS status
         FROM partner_stock_reports r JOIN partner_requests q ON q.id=r.request_id
-        WHERE r.shop IN ({places}) AND r.key IN ({codes}) AND q.expires>? AND r.answered>?
-        ORDER BY r.answered,r.request_id""", (*ids,*keys,now,now-7200))
+        WHERE r.shop IN ({places}) AND r.key IN ({codes}) AND r.answered>?
+        ORDER BY r.answered,r.request_id""", (now-REPLY_FRESH_SECONDS,*ids,*keys,now-INVENTORY_FRESH_SECONDS))
     return {(r["shop"],r["key"],r["units"],bool(r["whole_packs"])): dict(r) for r in rows}
 
 
@@ -186,7 +189,7 @@ def evidence(item, key, p, shop, row, now, reply=None):
               "observed":None,"amount":None,"age":None,"packs":None,"pack":None,"price":None,"whole_packs":item.whole_packs,
               "reported_packs":None}
     if reply and (not row or reply["answered"] > row["observed"]):
-        return {**result, "status":"reported" if reply["available"] else "declined",
+        return {**result, "status":reply["status"],
                 "observed":reply["answered"], "age":int(now-reply["answered"])}
     if not row:
         return result
@@ -194,7 +197,7 @@ def evidence(item, key, p, shop, row, now, reply=None):
     needed = item.units if item.whole_packs else (math.ceil(item.units/size) if size else None)
     price = discounted_price(row["price"],shop["discount"])
     age = max(0,int(now-row["observed"]))
-    if age >= (43200 if row["packs"] else 21600):
+    if age >= (INVENTORY_FRESH_SECONDS if row["packs"] else 21600):
         status = "stale"
     elif needed is None:
         status = "unknown"
