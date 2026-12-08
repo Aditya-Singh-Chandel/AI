@@ -444,15 +444,6 @@ final class StockScreen {
         reports.setOrientation(LinearLayout.VERTICAL);
         results.addView(reports, 0);
         a.text(reports, t("Partner stock by medicine", "हर दवा की दुकान में उपलब्धता"), 21, true);
-        if (a.origin.isEmpty()) {
-            a.button(
-                    reports,
-                    t(
-                            "Set a server address for live stock",
-                            "दुकान के स्टॉक के लिए सर्वर पता जोड़ें"),
-                    () -> a.setServer(this::lookup));
-            return;
-        }
         JSONArray items = new JSONArray();
         try {
             for (JSONObject p : selected) {
@@ -481,9 +472,14 @@ final class StockScreen {
                         "₹0 से ₹1,000 प्रति किमी भरें, अधिकतम दो दशमलव अंक।"));
                 return;
             }
+            int rate = new java.math.BigDecimal(perKm).movePointRight(2).intValueExact();
+            if (a.origin.isEmpty()) {
+                offlineEstimate(items, postal, origin, near, rate, reports);
+                a.button(reports, t("Set a server address for live stock", "दुकान के स्टॉक के लिए सर्वर पता जोड़ें"), () -> a.setServer(this::lookup));
+                return;
+            }
             JSONObject request = new JSONObject().put("items", items).put("pin", postal)
-                    .put("substitutes", generics.isChecked()).put("fare_per_km",
-                            new java.math.BigDecimal(perKm).movePointRight(2).intValueExact());
+                    .put("substitutes", generics.isChecked()).put("fare_per_km", rate);
             byte[] payload = request.toString().getBytes("UTF-8");
             TextView state = a.text(reports, t("Checking…", "जाँच जारी…"), 16, false);
             a.task(
@@ -501,10 +497,54 @@ final class StockScreen {
                         showQuote(answer, reports);
                     },
                     e -> {
-                        if (lookupVersion == version) state.setText(a.error(e));
+                        if (lookupVersion == version) {
+                            state.setText(a.error(e));
+                            offlineEstimate(items, postal, origin, near, rate, reports);
+                        }
                     });
         } catch (Exception e) {
             a.toast(t("Check your selected packs.", "चुने हुए पैक जाँचें।"));
+        }
+    }
+
+    private void offlineEstimate(JSONArray items, String postal, JSONArray origin, List<JSONObject> centres, int rate, LinearLayout view) {
+        a.text(view, t("Offline Jan Aushadhi estimate", "ऑफ़लाइन जन औषधि अनुमान"), 18, true);
+        a.text(view, t("Saved pack MRPs. Call the centre to confirm stock.", "सहेजी हुई पैक एमआरपी। स्टॉक की पुष्टि के लिए केंद्र को फ़ोन करें।"), 15, false);
+        long amount = 0;
+        ArrayList<String> missing = new ArrayList<>();
+        for (int i = 0; i < selected.size(); i++) {
+            JSONObject p = selected.get(i), item = items.optJSONObject(i);
+            int count = item.optInt("units");
+            if (!item.optBoolean("whole_packs")) {
+                java.util.regex.Matcher size = java.util.regex.Pattern.compile("^(\\d+)['’]s(?:\\s+(?:in (?:a )?)?(?:bottle|container|mono[ -]?(?:pack|carton)))?$",
+                        java.util.regex.Pattern.CASE_INSENSITIVE).matcher(p.optString("pack").trim());
+                int units = size.matches() ? Integer.parseInt(size.group(1)) : 0;
+                count = units > 0 ? (count + units - 1) / units : 0;
+            }
+            if (p.isNull("code") || p.isNull("mrp") || count == 0) {
+                missing.add(p.optString("name"));
+                continue;
+            }
+            long price = p.optLong("mrp");
+            amount += count * price;
+            a.text(view, p.optString("name") + " · " + count + " × " + rupees(price) + " = " + rupees(count * price), 15, false);
+        }
+        if (!missing.isEmpty()) a.text(view, t("Outside this total", "इस कुल खर्च से बाहर") + " · " + android.text.TextUtils.join(", ", missing), 15, true);
+        if (missing.size() == selected.size()) return;
+        List<JSONObject> nearby = new ArrayList<>();
+        for (JSONObject c : centres) if (postal.equals(c.optString("pin")) || km(origin, c.optJSONArray("point")) <= 25) nearby.add(c);
+        nearby.sort(Comparator.comparingDouble((JSONObject c) -> km(origin, c.optJSONArray("point"))).thenComparing(c -> c.optString("code")));
+        if (nearby.isEmpty()) a.text(view, t("No nearby centre could be located for this estimate.", "इस अनुमान के लिए पास का केंद्र नहीं मिला।"), 15, false);
+        for (JSONObject c : nearby.subList(0, Math.min(3, nearby.size()))) {
+            double direct = km(origin, c.optJSONArray("point"));
+            a.text(view, c.optString("code") + " · " + c.optString("address"), 16, true);
+            if (Double.isFinite(direct)) {
+                long meters = 2 * Math.round(direct * 1300);
+                long travel = (meters * rate + 500) / 1000;
+                a.text(view, t("Medicines", "दवाएँ") + " " + rupees(amount) + " + " + t("return travel", "आना-जाना") + " " + rupees(travel) + " = " + rupees(amount + travel), 17, true);
+                a.text(view, String.format(Locale.US,"%.2f km", meters / 1000.0) + " · " + t("round trip from PIN centre, estimated at 1.3 × straight-line distance", "पिन केंद्र से आना-जाना, सीधी दूरी के 1.3 गुना का अनुमान"), 15, false);
+            } else a.text(view, t("Medicine subtotal", "दवा का कुल") + " " + rupees(amount) + " · " + t("Travel cost unknown", "यात्रा खर्च अज्ञात"), 15, false);
+            if (!c.isNull("phone")) dial(view, c.optString("phone"));
         }
     }
 
@@ -567,7 +607,7 @@ final class StockScreen {
                                     + " × "
                                     + rupees(line.optInt("price"))
                                     + ")";
-                if (!store.isNull("km")) desc += " · " + store.optString("km") + " km";
+                if (!store.isNull("km")) desc += " · " + store.optString("km") + " " + t("km in a straight line", "किमी सीधी दूरी");
                 a.text(reports, desc, 16, false);
             }
         }
@@ -622,6 +662,9 @@ final class StockScreen {
         if (!options.isEmpty()) {
             a.text(view, t("Pharmacy trips in estimated cost order", "अनुमानित खर्च के क्रम में दुकानों की यात्राएँ"), 17, true);
             excluded(trips.optJSONArray("covered"), meds, view);
+            JSONArray blocked = trips.optJSONArray("unroutable_lines");
+            if (blocked != null) for (int i = 0; i < blocked.length(); i++)
+                a.text(view, meds.get(blocked.optInt(i)).optString("name") + " · " + t("No driving route found", "सड़क मार्ग नहीं मिला"), 15, false);
         }
         for (JSONObject route : options.subList(0, Math.min(3, options.size()))) {
             JSONArray stops = route.optJSONArray("stops"), allocation = route.optJSONArray("allocation");

@@ -243,12 +243,12 @@ export function Planner({products,t,hi}:{products:Product[];t:T;hi:boolean}){
           const shown=Math.min(3,confirmed||ranked.length);
           const offers=ranked.map(s=>{const line=s.lines[i];return <div className="shopOffer" key={s.id}>
             <div className="offerTop"><strong>{name(s)}</strong>{line.amount!=null&&<b>{money(line.amount)}</b>}</div>
-            <p>{s.km!=null&&s.km+" km · "}{line.status==="insufficient"&&line.reported_packs===0?t("Pharmacy reported sold out","दुकान ने स्टॉक समाप्त बताया"):statusText(line.status,t)} {line.amount!=null&&" · "+line.packs+" × "+money(line.price!)}</p>
+            <p>{s.km!=null&&s.km+" "+t("km in a straight line","किमी सीधी दूरी")+" · "}{line.status==="insufficient"&&line.reported_packs===0?t("Pharmacy reported sold out","दुकान ने स्टॉक समाप्त बताया"):statusText(line.status,t)} {line.amount!=null&&" · "+line.packs+" × "+money(line.price!)}</p>
             {line.key!==item.key&&<p>{t("Matching pack for pharmacist review","फार्मासिस्ट से जाँच हेतु पैक")} · {line.presentation}</p>}
             <small>{s.address} {!sample&&line.observed&&" · "+new Date(line.observed*1000).toLocaleString()}</small>
             {!sample&&<div className="buttonRow">{s.phone&&<a className="action" href={"tel:"+s.phone}>{t("Call pharmacy","दुकान को फ़ोन करें")}</a>}
               <a className="action" href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(s.point.join(","))} target="_blank" rel="noreferrer">{t("Open map","नक्शा खोलें")} ↗</a>
-              {result.origin&&<a className="action" href={"https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route="+encodeURIComponent(result.origin.join(",")+";"+s.point.join(","))} target="_blank" rel="noreferrer">{t("Road directions","सड़क मार्ग देखें")} ↗</a>}
+              {result.origin&&(!result.trips?.unroutable_stores?.includes(result.stores.indexOf(s))?<a className="action" href={"https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route="+encodeURIComponent(result.origin.join(",")+";"+s.point.join(","))} target="_blank" rel="noreferrer">{t("Road directions","सड़क मार्ग देखें")} ↗</a>:<small>{t("No driving route found.","सड़क मार्ग नहीं मिला।")}</small>)}
               <AskShop shop={s} line={line} t={t} units={Number(selected[i].quantity)} whole={!!selected[i].whole} onAnswered={refreshReply}/></div>}</div>;});
           return <>{offers.slice(0,shown)}{offers.length>shown&&<details><summary>{t("Other pharmacy reports","अन्य दुकानों की रिपोर्ट")} ({offers.length-shown})</summary>{offers.slice(shown)}</details>}</>;
         })()}</article>)}

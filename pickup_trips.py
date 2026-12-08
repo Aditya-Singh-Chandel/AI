@@ -32,10 +32,11 @@ def live_generic(offers):
     return {"shop":shop, **{k:entry[k] for k in ("key","presentation","packs","pack","price","amount","observed")}}
 
 
-def route_choices(stores, columns, tour, rate):
+def route_choices(stores, columns, tour, rate, excluded=()):
     if not columns:
         return [], True
-    prices = [{i:s["lines"][i]["amount"] for i in columns if s["lines"][i]["status"]=="confirmed"} for s in stores]
+    prices = [{i:s["lines"][i]["amount"] for i in columns if s["lines"][i]["status"]=="confirmed"}
+              if index not in excluded else {} for index,s in enumerate(stores)]
     active = [i for i,p in enumerate(prices) if p]
     soonest = lambda s:(stores[s].get("km") is None,stores[s].get("km") or 0,s)
     best_for = {i:min((s for s in active if i in prices[s]), key=lambda s:(prices[s][i],soonest(s))) for i in columns}
@@ -98,11 +99,20 @@ def shopping_options(body, stores, origin, generics, sample):
     listed = [i for i,g in enumerate(generics) if g["catalogue"] and
               (not g["pharmacist_review"] or g["catalogue"]["code"]==body.items[i].key)]
     counters = public_counters(body.pin, origin, limit=12) if listed and not sample else []
-    columns = [i for i in range(len(body.items)) if any(s["lines"][i]["status"]=="confirmed" for s in stores)]
-    points = [s["point"] for s in stores if any(l["status"]=="confirmed" for l in s["lines"])]
+    priced = {s for s,shop in enumerate(stores) if any(l["status"]=="confirmed" for l in shop["lines"])}
+    points = [stores[s]["point"] for s in priced]
     distances = Distances(origin, points + [c.get("point") for c in counters], use_roads=not sample)
+    blocked = {s for s in priced if "unreachable" in (distances.leg(origin, stores[s]["point"])[1],
+                                                       distances.leg(stores[s]["point"], origin)[1])}
+    def columns_for(indices):
+        return [i for i in range(len(body.items)) if any(stores[s]["lines"][i]["status"]=="confirmed" for s in indices)]
+    reachable = priced - blocked
+    all_columns = columns_for(priced)
+    reachable_columns = columns_for(reachable)
+    columns = reachable_columns if reachable else all_columns
+    blocked_lines = sorted(set(all_columns) - set(reachable_columns))
     rate = body.fare_per_km
-    plans, exact = route_choices(stores, columns, route_planner(distances, stores), rate)
+    plans, exact = route_choices(stores, columns, route_planner(distances, stores), rate, blocked if reachable else ())
     amount = sum(generics[i]["catalogue"]["amount"] for i in listed)
     references = []
     if listed:
@@ -113,6 +123,7 @@ def shopping_options(body, stores, origin, generics, sample):
             references.append({**c, **route, "medicines":amount, "travel":travel,
                                "total":amount+travel if travel is not None else None})
         references.sort(key=lambda c:(c["distance_m"] is None,c["distance_m"] or 0,c["code"]))
-    return {"options":plans,"covered":columns,"exhaustive":exact,"generic_lines":generics,
+    return {"options":plans,"covered":columns,"unroutable_stores":sorted(blocked),"unroutable_lines":blocked_lines,
+            "exhaustive":exact,"generic_lines":generics,
             "catalogue_lines":listed,"counters":references[:3],"rate":rate,"road_factor":ROAD_FACTOR,
             "origin_source":"gps" if body.latitude is not None else "pin" if origin else "unknown"}

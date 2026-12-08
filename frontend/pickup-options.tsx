@@ -9,7 +9,7 @@ type Generic={key:string;catalogue:CatalogueGeneric|null;confirmed:Offer|null;as
 type Journey={distance_m:number|null;distance_method:string;legs_m:(number|null)[];medicines:number};
 type Route=Journey&{stops:number[];allocation:(number|null)[]};
 type Counter=Journey&{code:string;address:string;pin:string;phone:string|null;point:Point|null};
-export type PickupTrips={options:Route[];covered:number[];exhaustive:boolean;generic_lines:Generic[];catalogue_lines:number[];counters:Counter[];rate:number;road_factor:number;origin_source:string};
+export type PickupTrips={options:Route[];covered:number[];unroutable_stores:number[];unroutable_lines:number[];exhaustive:boolean;generic_lines:Generic[];catalogue_lines:number[];counters:Counter[];rate:number;road_factor:number;origin_source:string};
 type Shop={name:string;sample?:boolean;address:string;point:Point;lines:{presentation:string;amount:number|null;price:number|null;packs:number|null}[]};
 type PickupResult={items:{name:string;key:string}[];stores:Shop[];origin:Point|null;trips:PickupTrips};
 
@@ -92,6 +92,7 @@ export function PickupOptions({result,t,sample,unresolved,substitutes,enableGene
       {!valid&&<small role="alert">{t("Enter ₹0 to ₹1,000 per km, with up to two decimal places.","प्रति किमी ₹0 से ₹1,000 तक भरें, अधिकतम दो दशमलव अंक।")}</small>}</div>}
     {options.length>0&&<><h4>{!valid?t("Priced pharmacy trips","दुकानों के मूल्य वाले विकल्प"):options[0].distance_m===null?t("Pharmacy options with reported prices","दुकानों की बताई कीमतों के विकल्प"):trips.exhaustive?t("Lowest estimated trip cost","सबसे कम अनुमानित यात्रा खर्च"):t("Lowest estimated cost among trips compared","तुलना की गई यात्राओं में सबसे कम अनुमानित खर्च")}</h4>
       {missing(trips.covered).length>0&&<p className="sampleNote">{omitted(missing(trips.covered))}</p>}
+      {!!trips.unroutable_lines?.length&&<p>{t("Stock reported, but no driving route was found for","स्टॉक की रिपोर्ट है, पर इन दवाओं के लिए सड़क मार्ग नहीं मिला")} {trips.unroutable_lines.map(i=>items[i].name).join(", ")}.</p>}
       {routeCard(options[0],0)}{options.length>1&&<details><summary>{t("Compare other pharmacy trips","अन्य दुकानों की यात्रा से तुलना करें")} ({options.length-1})</summary>{options.slice(1).map((r,i)=>routeCard(r,i+1))}</details>}</>}
     {!substitutes&&trips.generic_lines.some(g=>!g.pharmacist_review&&(g.confirmed&&g.confirmed.key!==g.key||g.catalogue&&g.catalogue.code!==g.key))&&
       <button onClick={enableGenerics}>{t("Include exact generic matches in my trip","मेरी यात्रा में सटीक जेनेरिक विकल्प जोड़ें")}</button>}

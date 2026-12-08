@@ -222,13 +222,15 @@ def evidence(item, key, p, shop, row, now, reply=None):
     return result
 
 
-def frontier(stores, items):
+def frontier(stores, items, excluded=()):
     # Keep the least cost at each coverage mask and stop count. One presentation per shop per line.
     if len(items)>8:
         return []
     full = (1<<len(items))-1
     states = {(0,0):(0,[-1]*len(items))}
     for index, store in enumerate(stores):
+        if index in excluded:
+            continue
         prices = {0:0}
         for i,line in enumerate(store["lines"]):
             if line["status"]=="confirmed":
@@ -328,8 +330,8 @@ def quote(db, body, log=True, *, sample=False):
         shop.update(lines=lines,complete=all(x["status"]=="confirmed" for x in lines))
     for i,g in enumerate(generics):
         g["confirmed"],g["as_written"] = live_generic(priced_generics[i]),live_generic(priced_originals[i])
-    plans = frontier(stores,body.items)
     trips = shopping_options(body,stores,origin,generics,sample)
+    plans = frontier(stores,body.items,trips["unroutable_stores"])
     district = district_for(body.pin)
     if log and district and not sample:
         hour = int(now//3600)

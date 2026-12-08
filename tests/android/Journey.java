@@ -296,7 +296,8 @@ public final class Journey extends Instrumentation {
         }
         field("Medicine name, ingredient or pack code","23");click("Find packs");
         press(seek(contains("Paracetamol Tablets IP 500 mg ·")));
-        click("Check centres and partner stock");has("Set a server address for live stock");
+        click("Check centres and partner stock");has("Offline Jan Aushadhi estimate");has("Paracetamol Tablets IP 500 mg · 1 × ₹6.56");
+        has("Set a server address for live stock");
         String server=options.getString("server","");
         if(!server.isEmpty()){
             mark("Connected partner quote through the actual medicine search");

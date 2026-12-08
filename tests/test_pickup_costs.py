@@ -41,7 +41,7 @@ class PickupCostTests(unittest.TestCase):
         r.raise_for_status()
         return r.json()
 
-    def router(self, disconnected=False):
+    def router(self, disconnected=False, isolated_lons=()):
         self.enterContext(patch.dict(os.environ, {"DAWAGHAR_OSRM_URL":"http://local-router.invalid"}))
         def matrix(url, **kwargs):
             self.assertEqual(kwargs["params"]["annotations"],"distance")
@@ -49,7 +49,7 @@ class PickupCostTests(unittest.TestCase):
             def meters(p,q):
                 if p==q:
                     return 0
-                if disconnected:
+                if disconnected or p[0] in isolated_lons or q[0] in isolated_lons:
                     return None
                 # Synthetic one-way detour: the return costs twice the outward journey.
                 return round(abs(p[0]-q[0])*100_000)*(1 if p[0]<q[0] else 2)
@@ -139,6 +139,19 @@ class PickupCostTests(unittest.TestCase):
         nti = self.quote([{"key":"in:72331","units":1}],substitutes=True)["trips"]
         self.assertTrue(nti["generic_lines"][0]["pharmacist_review"])
         self.assertEqual((nti["covered"],nti["catalogue_lines"]),([],[]))
+
+    def test_a_disconnected_counter_does_not_erase_a_reachable_partial_trip(self):
+        self.router(isolated_lons={80.98})
+        self.publish("Reachable counter",80.94,"23,10,1,5.00")
+        self.publish("Disconnected counter",80.98,"240,10,1,4.00")
+        items = [{"key":"23","units":1},{"key":"240","units":1}]
+        origin = {"latitude":26.85,"longitude":80.93}
+        self.assertEqual(self.quote(items,**origin)["frontier"],[])
+        q = self.quote(items+[{"key":"511","units":1}],**origin)
+        trips = q["trips"]
+        self.assertEqual((trips["covered"],trips["unroutable_lines"]),([0],[1]))
+        first = trips["options"][0]
+        self.assertEqual((first["allocation"],first["medicines"],first["travel"],first["total"]),([0,None,None],500,1500,2000))
 
     def test_nine_lines_share_one_trip_and_invalid_rate_has_no_side_effects(self):
         codes = ("23","240","511","145","264","16","72","505","2060")

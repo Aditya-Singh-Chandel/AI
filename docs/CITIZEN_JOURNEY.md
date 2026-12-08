@@ -8,6 +8,8 @@ If live stock is unknown, citizens can still compare a Jan Aushadhi catalogue es
 
 The narrow-screen Hindi example shows the medicine, travel and combined amounts at the selected fare. [Hindi trip comparison](screenshots/pickup-costs-hi.png)
 
+When another stocked medicine is across a disconnected road network, the reachable part of the basket keeps its own return cost and the remaining medicine is identified. On Android, a missing server connection still allows a saved PMBI pack and PIN to be compared at local catalogue MRP and an explicitly estimated return distance.
+
 The finder opens in English or Hindi. A visitor can type, speak or scan several medicine names, inspect the exact pack and quantity, enter a six-digit UP PIN and compare shops without signing in. A visible progress indicator identifies the current step. Editing a pack, quantity, PIN or stock source invalidates the previous quote. Unresolved lines stay visible. Each result explains stock coverage, cost and the next action. Genuine partner reports and listed public centres can provide contact or map details even when stock is unknown.
 
 The visitor can explicitly try fictional participating pharmacies at a known UP PIN. These results identify their source throughout the comparison and any downloaded summary. They cannot create a real reservation, direct a patient to a fictional address or affect district reporting. Unknown PINs get a correction or district lookup. The same basket can return to live availability.
