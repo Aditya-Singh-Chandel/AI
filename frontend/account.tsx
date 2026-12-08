@@ -1,6 +1,12 @@
 import {useEffect,useState,type FormEvent} from "react";
 import {json,post,money,medicineKey,visitKey,visitMedicines,type Product,type T} from "./common";
 type Profile={username:string|null;medicines:(Product&{id:number})[]};
+function sessionChanged(){
+  if("BroadcastChannel" in window){
+    const channel=new BroadcastChannel("dawaghar-citizen-session");
+    channel.postMessage("changed");channel.close();
+  }
+}
 export function Account({t,products}:{t:T;products:Product[]}){
   const [profile,setProfile]=useState<Profile|null>(null),[notice,setNotice]=useState(""),[register,setRegister]=useState(false);
   const [counts,setCounts]=useState<Record<string,string>>({}),[busy,setBusy]=useState(false);
@@ -8,7 +14,7 @@ export function Account({t,products}:{t:T;products:Product[]}){
   useEffect(()=>{json<Profile>("/citizen-api/me").then(setProfile).catch(()=>setNotice(t("Account service unavailable.","खाता सेवा उपलब्ध नहीं है।")));},[]);
   async function auth(e:FormEvent<HTMLFormElement>){
     e.preventDefault();setBusy(true);setNotice("");
-    try{setProfile(await post<Profile>("/citizen-api/"+(register?"register":"login"),Object.fromEntries(new FormData(e.currentTarget))));}
+    try{setProfile(await post<Profile>("/citizen-api/"+(register?"register":"login"),Object.fromEntries(new FormData(e.currentTarget))));sessionChanged();}
     catch{setNotice(t("Check your ID and password, or try another ID when registering.","आईडी और पासवर्ड जाँचें। पंजीकरण में दूसरी आईडी आज़माएँ।"));}finally{setBusy(false);}
   }
   const items=profile?.username?profile.medicines:guest;
@@ -18,7 +24,7 @@ export function Account({t,products}:{t:T;products:Product[]}){
     catch{setNotice(t("Could not remove the item.","दवा हटाई नहीं जा सकी।"));}
   }
   return <section className="finderPanel"><h2>{t("My medicines","मेरी दवाएँ")}</h2>
-    {profile?.username?<p>{profile.username} <button onClick={async()=>{try{await post("/citizen-api/logout",{});setProfile({username:null,medicines:[]});}catch{setNotice(t("Sign-out failed. Retry.","साइन आउट विफल। पुनः प्रयास करें।"));}}}>{t("Sign out","साइन आउट")}</button></p>:
+    {profile?.username?<p>{profile.username} <button onClick={async()=>{try{await post("/citizen-api/logout",{});setProfile({username:null,medicines:[]});sessionChanged();}catch{setNotice(t("Sign-out failed. Retry.","साइन आउट विफल। पुनः प्रयास करें।"));}}}>{t("Sign out","साइन आउट")}</button></p>:
     <details open={register||location.hash==="#signin"||undefined}><summary>{t("Sign in to keep medicines across visits","अगली बार के लिए दवाएँ सहेजने हेतु साइन इन करें")}</summary><form onSubmit={auth}>
       <label>{t("Account ID","खाता आईडी")}<input name="username" autoComplete="username" required pattern="[A-Za-z0-9_.\-]{3,48}"/></label><label>{t("Password (8 or more characters)","पासवर्ड (कम से कम 8 वर्ण)")}<input type="password" autoComplete={register?"new-password":"current-password"} name="password" required minLength={8} maxLength={128}/></label>
       <button disabled={busy}>{register?t("Create account","खाता बनाएँ"):t("Sign in","साइन इन")}</button><button type="button" onClick={()=>setRegister(!register)}>{register?t("Use existing account","मौजूदा खाता इस्तेमाल करें"):t("Register","पंजीकरण")}</button></form></details>}

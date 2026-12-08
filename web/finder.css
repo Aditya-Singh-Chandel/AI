@@ -71,3 +71,12 @@
 .rxPreview div {position:absolute;left:0;right:0;border:2px solid #127955;box-shadow:0 0 0 100vh #17251e6b;pointer-events:none}
 .finderDialog {max-height:90dvh;overflow:auto}
 .finderPanel h3 {margin:1.35rem 0 .5rem}
+.recordsPage .recordEditor>fieldset,.recordsPage fieldset fieldset {min-width:0;border:1px solid #d5dfd6;border-radius:8px;padding:1rem;margin:.75rem 0}
+.recordsPage legend {font-weight:650;padding-inline:.3rem}
+.recordsPage details,.recordsPage label {margin:.7rem 0}
+.recordsPage label>input:not([type=checkbox]),.recordsPage label>textarea,.recordsPage select {width:100%;max-width:38rem;box-sizing:border-box}
+.recordsPage summary {cursor:pointer}
+.recordsPage button {margin:.25rem .5rem .25rem 0}
+.recordsPage article,.recordsPage li {overflow-wrap:anywhere}
+.careLinks{display:flex;flex-wrap:wrap;gap:.5rem 1.25rem;padding:1rem 0}
+.careLinks a{display:inline-flex;align-items:center;min-height:44px;color:var(--forest,#155742);font-weight:600;text-underline-offset:.22em}

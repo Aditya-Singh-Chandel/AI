@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="in.dawaghar.care.qa">
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="30"/>
+  <application android:label="DawaGhar isolated verifier" android:debuggable="true"/>
+  <instrumentation android:name=".Journey" android:targetPackage="in.dawaghar.care.qa"/>
+</manifest>

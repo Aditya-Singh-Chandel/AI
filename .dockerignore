@@ -3,6 +3,10 @@
 !requirements.txt
 !app.py
 !citizen.py
+!patient_records.py
+!rx_lines.py
+!medicine_knowledge.py
+!knowledge_vectors.py
 !references.py
 !data/
 !data/**

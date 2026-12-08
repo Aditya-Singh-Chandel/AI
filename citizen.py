@@ -46,7 +46,7 @@ def token_hash(value):
     return hashlib.sha256(value.encode()).hexdigest()
 
 
-def routes(connect):
+def routes(connect, read_photo_bytes, prepare_image):
     router = APIRouter(prefix="/citizen-api")
     with closing(connect()) as db:
         db.executescript("""
@@ -208,4 +208,6 @@ def routes(connect):
             shop.update(observed=observed,price=price,packs=packs,above_published_mrp=bool(price and code in PACKS and price>PACKS[code]["mrp"]),
                         status=("available" if packs else "sold_out") if fresh else "unconfirmed")
         return sorted(shops,key=lambda s:(s["status"]!="available",s["price"] or 0,s["km"] or 0,s["name"]))
+    from patient_records import routes as patient_routes
+    router.include_router(patient_routes(connect, user, PRODUCTS, read_photo_bytes, prepare_image))
     return router

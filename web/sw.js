@@ -24,8 +24,9 @@ async function offlineDirectory(url){
   const nearby=exact.length<3?places.filter(c=>c.pin!==key&&(origin?c.km!=null:c.district===district)).sort(ranked).slice(0,3):[];
   return Response.json({pin:key,district,same_pin:exact.length,origin,known:!!(exact.length||pins[key]),as_of:"2026-12-08",centres:[...exact.sort(ranked),...nearby]});
 }
-const cacheName="dawaghar-public-v11";
+const cacheName="dawaghar-public-v12";
 const publicFiles=["/style.css","/finder.css","/manifest.webmanifest","/icon192.png","/icon512.png","/pmbjp.json","/offline.html","/index.html","/finder.js","/leaflet.css","/up-edl.json","/directory-data/up-pins","/directory-data/up-centres","/directory-data/districts"];
+publicFiles.push("/medicine-knowledge.json","/knowledge-embeddings.json");
 self.addEventListener("install",event=>event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(publicFiles))));
 self.addEventListener("activate",event=>event.waitUntil((async()=>{
   for(const name of await caches.keys()){
@@ -38,7 +39,7 @@ self.addEventListener("fetch",event=>{
   const url=new URL(event.request.url);
   if(url.origin!==self.location.origin)return;
   if(event.request.mode==="navigate"){
-    event.respondWith(fetch(event.request).catch(()=>caches.match(["/directory","/programmes"].includes(url.pathname)?"/index.html":"/offline.html")));
+    event.respondWith(fetch(event.request).catch(()=>caches.match(["/directory","/programmes","/guide"].includes(url.pathname)?"/index.html":"/offline.html")));
   }else if(url.pathname==="/citizen-api/districts"){
     event.respondWith(fetch(event.request).catch(()=>caches.match("/directory-data/districts")));
   }else if(/^\/citizen-api\/(directory|districts)\//.test(url.pathname)){

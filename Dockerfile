@@ -5,6 +5,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && useradd --create-home app && mkdir /data && chown app:app /data
 COPY references.py citizen.py app.py partners.py messaging.py reviews.py invite_partner.py infrastructure.py presentations.py catalogue.py transliteration.py partner_requests.py district_reports.py ./
 COPY data ./data
+COPY patient_records.py rx_lines.py medicine_knowledge.py knowledge_vectors.py ./
 COPY samples ./samples
 COPY web ./web
 USER app

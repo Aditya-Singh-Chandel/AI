@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { Planner } from "./planner";
 import { Account } from "./account";
+import { Records } from "./records";
+import { Knowledge } from "./knowledge";
 import { Programmes,DirectoryPage } from "./programmes";
 import { Alternatives,ShareCrop,Schedule } from "./reading";
 import { Voice,Speak } from "./voice";
@@ -26,10 +28,10 @@ type Profile={username:string|null;medicines:Product[]};
 function lookupQuery(line:string) {
   return normalizePackText(stripDirections(searchableLine(line)));
 }
-class ApiError extends Error {constructor(public status: number){super("Request failed");}}
+class ApiError extends Error {constructor(public status: number, detail?:string){super(detail||"Request failed");}}
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const r=await fetch(path,{...init,cache:"no-store"});
-  if(!r.ok) throw new ApiError(r.status);
+  if(!r.ok){const error=await r.json().catch(()=>null);throw new ApiError(r.status,typeof error?.detail==="string"?error.detail:undefined);}
   return r.json();
 }
 
@@ -40,7 +42,11 @@ function Modal({title,close,children,t}:{title:string;close:()=>void;children:Re
 }
 
 type ReadingConfidence = "high"|"medium"|"low"|"unrated";
-type Reading = {text:string;confidence:ReadingConfidence};
+type Reading = {text:string;confidence:ReadingConfidence;schedule?:string[]};
+type ReadResult = {text:string;lines?:Reading[]};
+function readPasted(text:string){
+  return api<ReadResult>("/api/prescription-lines",{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:text});
+}
 function readingLabel(level:ReadingConfidence,t:T){
   const labels={high:t("High","अधिक"),medium:t("Medium","मध्यम"),low:t("Low","कम"),unrated:t("Unavailable","उपलब्ध नहीं")};
   return t("Reading confidence","पढ़ने का भरोसा")+" · "+labels[level];
@@ -59,9 +65,19 @@ function PhotoSearch({t,close,use,onVerified}:{t:T;close:()=>void;use:(lines:str
   const lines=prescriptionLines(draft);
   const [ratings,setRatings]=useState<Reading[]>([]);
   const [enhance,setEnhance]=useState(true);
+  function showReading(data:ReadResult){
+    setDraft(prescriptionLines(data.text).join("\n"));
+    setRatings(data.lines?.flatMap(r=>prescriptionLines(r.text).map(text=>({...r,text})))??prescriptionLines(data.text).map(text=>({text,confidence:"unrated"})));
+  }
+  async function pasteDocument(text:string){
+    setBusy(true);setMessage("");setDraft("");setRatings([]);
+    try{showReading(await readPasted(text));}
+    catch{setMessage(t("Could not extract medicines. Enter the printed medicine names, one per line.","दवाएँ नहीं मिल सकीं। हर पंक्ति में दवा का छपा नाम लिखें।"));}
+    finally{setBusy(false);}
+  }
   async function read(useCloud=false){
     if(!file)return;
-    setBusy(true);setMessage("");
+    setBusy(true);setMessage("");setDraft("");setRatings([]);
     try{
       let body:Blob=file;
       if(file.size>5000000){
@@ -72,12 +88,12 @@ function PhotoSearch({t,close,use,onVerified}:{t:T;close:()=>void;use:(lines:str
         canvas.getContext("2d")!.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
         body=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error()),"image/jpeg",.92));
       }
-      const data=await api<{text:string;lines?:Reading[]}>("/api/read-label?"+new URLSearchParams({cloud:String(useCloud),top:String(top),bottom:String(bottom),enhance:String(enhance)}),{method:"POST",body});
-      setDraft(prescriptionLines(data.text).join("\n"));
-      setRatings(data.lines?.flatMap(r=>prescriptionLines(r.text).map(text=>({...r,text})))??prescriptionLines(data.text).map(text=>({text,confidence:"unrated"})));
+      showReading(await api<ReadResult>("/api/read-label?"+new URLSearchParams({cloud:String(useCloud),top:String(top),bottom:String(bottom),enhance:String(enhance)}),{method:"POST",body}));
      }catch(e){
       const status=e instanceof ApiError?e.status:0;
       setMessage(status===429?t("Reader limit reached. Try local OCR or retry later.","रीडर की सीमा पूरी हुई। स्थानीय OCR आज़माएँ या बाद में प्रयास करें।"):
+        e instanceof ApiError&&e.message==="Check the Gemini key, model and access"?t("Gemini rejected this configuration. Try the local reader and ask the operator to check the API key and model.","Gemini ने कॉन्फ़िगरेशन अस्वीकार किया। स्थानीय रीडर चुनें और संचालक से API कुंजी व मॉडल जाँचने को कहें।"):
+        status===422&&e instanceof ApiError&&e.message==="No readable medicine lines"?t("No medicine name was recognized. Crop a medicine line, or enter the name from the original.","दवा का नाम पहचाना नहीं गया। दवा की पंक्ति चुनें या मूल पर्चे से नाम भरें।"):
         status===504?t("Gemini timed out. Try a smaller crop or local OCR.","Gemini का समय समाप्त हुआ। छोटा हिस्सा या स्थानीय OCR आज़माएँ।"):
         status===503?t("Reader unavailable. Check the connection or try the other reader.","रीडर उपलब्ध नहीं है। कनेक्शन जाँचें या दूसरा रीडर आज़माएँ।"):
         status===413?t("Choose an image under 5 MB.","5 MB से छोटी तस्वीर चुनें।"):
@@ -97,7 +113,7 @@ function PhotoSearch({t,close,use,onVerified}:{t:T;close:()=>void;use:(lines:str
     <button onClick={()=>read(false)} disabled={busy||!file||!flags.local_ocr_available}>{busy?t("Reading…","पढ़ा जा रहा है…"):t("Read label","लेबल पढ़ें")}</button>
     {file&&!flags.local_ocr_available&&<p>{flags.gemini_configured?t("Use the Gemini button to read the photo, or paste the text below.","तस्वीर पढ़ने के लिए ऊपर Gemini चुनें या नीचे टेक्स्ट पेस्ट करें।"):t("The photo reader is unavailable here. Paste or type the prescription below.","यहाँ तस्वीर पढ़ने की सुविधा उपलब्ध नहीं है। नीचे पर्चा टाइप या पेस्ट करें।")}</p>}
     {file&&<ShareCrop key={preview} file={file} top={top} bottom={bottom} t={t} use={onVerified}/>}
-    {message && <p role="status">{message}</p>}<label>{t("Check each line against your photo. Keep one medicine per line.","तस्वीर से हर पंक्ति मिलाएँ। एक पंक्ति में एक दवा रखें।")}<textarea rows={4} maxLength={1500} value={draft} onChange={e=>setDraft(e.target.value)}/></label>
+    {message && <p role="status">{message}</p>}<label>{t("Check each line against your photo. Keep one medicine per line.","तस्वीर से हर पंक्ति मिलाएँ। एक पंक्ति में एक दवा रखें।")}<textarea rows={4} maxLength={1500} disabled={busy} value={draft} onPaste={e=>{const text=e.clipboardData.getData("text");if(/[\r\n;]/.test(text)){e.preventDefault();void pasteDocument(text);}}} onChange={e=>setDraft(e.target.value)}/></label>
     {ratings.some(r=>r.confidence!=="unrated"&&lines.includes(r.text))&&<p>{t("Gemini estimates how clearly it could read each line. Compare even high-confidence readings with the photo.","Gemini बताता है कि वह हर पंक्ति कितनी साफ़ पढ़ सका। अधिक भरोसे वाली पंक्ति भी तस्वीर से मिलाएँ।")}</p>}
     {ratings.filter(r=>lines.includes(r.text)).map((r,i)=><p key={i}><strong>{r.text}</strong> · {readingLabel(r.confidence,t)}</p>)}
     <button className="solid" disabled={busy||!lines.length||lines.some(s=>s.length>240)} onClick={()=>use(lines,ratings)}>{t("Search reviewed medicines","जाँची हुई दवाएँ खोजें")}{lines.length>0&&" ("+lines.length+")"}</button>
@@ -144,6 +160,9 @@ function Finder(){
   useEffect(()=>{document.documentElement.lang=hi?"hi":"en";localStorage.lang=hi?"hi":"en";},[hi]);
   const [rxLines,setRxLines]=useState<string[]>([]), [activeLine,setActiveLine]=useState(-1);
   const [readings,setReadings]=useState<(ReadingConfidence|undefined)[]>([]);
+  const [schedules,setSchedules]=useState<string[][]>([]);
+  const [pasteMessage,setPasteMessage]=useState("");
+  const pasteVersion=useRef(0);
   const resultsHeading=useRef<HTMLHeadingElement>(null);
   const [refs,setRefs]=useState<{key:string;data:References;failed?:boolean}|null>(null);
   const normalized=lookupQuery(query);
@@ -194,7 +213,19 @@ function Finder(){
   const update=(s:string)=>{setSelected(null);setQuery(s);setLimit(8);};
   function openLines(items:string[],ratings:Reading[]=[]){
     setReadings(items.map(line=>ratings.find(r=>r.text===line&&r.confidence==="low")?.confidence??ratings.find(r=>r.text===line)?.confidence));
+    setSchedules(items.map(line=>ratings.find(r=>r.text===line)?.schedule??[]));
     setRxLines(items);setActiveLine(0);update(items[0]);setModal(null);search.current?.focus();
+  }
+  async function pasteMedicines(text:string){
+    const version=++pasteVersion.current;
+    setPasteMessage(t("Checking medicine lines…","दवा की पंक्तियाँ जाँची जा रही हैं…"));
+    try{
+      const data=await readPasted(text);
+      if(version!==pasteVersion.current)return;
+      setPasteMessage("");openLines(prescriptionLines(data.text),data.lines);
+    }catch{
+      if(version===pasteVersion.current)setPasteMessage(t("No medicine list could be read. Enter a medicine name or crop the prescription photo.","दवा सूची पढ़ी नहीं जा सकी। दवा का नाम भरें या पर्चे की तस्वीर का हिस्सा चुनें।"));
+    }
   }
   function referenceRows(rows:Product[],note:"strength"|"spelling"|null=null){
     return rows.map(p=><button className="medicineRow" key={p.reference} onClick={()=>choose(p,note)}><span><strong>{p.name}</strong>
@@ -216,6 +247,7 @@ function Finder(){
     if(activeLine>=0){
       setRxLines(items=>items.map((line,i)=>i===activeLine?name:line));
       setReadings(items=>items.map((level,i)=>i===activeLine?undefined:level));
+      setSchedules(items=>items.map((codes,i)=>i===activeLine?[]:codes));
     }
     update(name);field.value="";
   }
@@ -240,19 +272,36 @@ function Finder(){
     else if(p){const prior=readPlan().filter(l=>l.text.trim());if(!prior.some(l=>l.product&&identity(l.product)===identity(p)))prior.push({text:p.name,product:p});savePlan(prior);}
     location.assign("/plan");
   }
-  const page=location.pathname;
+  const [page,setPage]=useState(location.pathname);
+  const [recordDraft,setRecordDraft]=useState<Product[]>([]);
+  const [guideMedicine,setGuideMedicine]=useState("");
+  useEffect(()=>{
+    const back=()=>setPage(location.pathname);
+    window.addEventListener("popstate",back);
+    return ()=>window.removeEventListener("popstate",back);
+  },[]);
+  function openSection(path:string){
+    history.pushState(null,"",path);setPage(path);window.scrollTo(0,0);
+  }
   return <><header className="finderBar"><a href="/" className="brand"><span className="cross">✚</span>DawaGhar</a><nav>
     <button onClick={()=>setHi(!hi)}>{hi?"English":"हिन्दी"}</button>
     </nav></header>
     <main className="finderMain">{page!=="/"&&page!=="/index.html"?<><a href="/">{t("← Search medicines","← दवा खोजें")}</a>
-      {page==="/plan"?<Planner t={t} products={products} hi={hi}/>:page==="/medicines"?<Account t={t} products={products}/>:page==="/directory"?<DirectoryPage t={t}/>:<><Programmes t={t}/><DirectoryPage t={t}/></>}</>:<><section className="searchCard"><h1>{t("Which medicine do you need?","आपको कौन सी दवा चाहिए?")}</h1>
+      {page==="/guide"?<Knowledge t={t} initial={guideMedicine}/>:page==="/records"?<Records t={t} initialMedicines={recordDraft}/>:page==="/plan"?<Planner t={t} products={products} hi={hi}/>:page==="/medicines"?<Account t={t} products={products}/>:page==="/directory"?<DirectoryPage t={t}/>:<><Programmes t={t}/><DirectoryPage t={t}/></>}</>:<><section className="searchCard"><h1>{t("Which medicine do you need?","आपको कौन सी दवा चाहिए?")}</h1>
       <p>{t("Enter the name and strength. Separate medicines with a comma or a new line.","नाम और शक्ति दर्ज करें। एक से अधिक दवाओं को अल्पविराम या नई पंक्ति से अलग करें।")}</p>
-      <form className="medicineInput" onSubmit={e=>{e.preventDefault();const multi=splitSearch(query);if(multi.length>1){openLines(multi);return;}setSelected(null);requestAnimationFrame(()=>resultsHeading.current?.focus());}}><span className="searchIcon" aria-hidden="true"/><input ref={search} type="search" id="medicineQuery" aria-label={t("Search medicines","दवा खोजें")} maxLength={240} autoComplete="off" placeholder={t("Search medicine name","दवा का नाम खोजें")} value={query} onPaste={e=>{const items=prescriptionLines(e.clipboardData.getData("text")).flatMap(splitSearch);if(items.length>1 && items.every(s=>s.length<=240) && items.join("\n").length<=1500){e.preventDefault();openLines(items);}}} onChange={e=>{setActiveLine(-1);update(e.target.value);}}/><button className="solid" disabled={!query.trim()}>{t("Search","खोजें")}</button></form>
+      <form className="medicineInput" onSubmit={e=>{e.preventDefault();const multi=splitSearch(query);if(multi.length>1){openLines(multi);return;}setSelected(null);requestAnimationFrame(()=>resultsHeading.current?.focus());}}><span className="searchIcon" aria-hidden="true"/><input ref={search} type="search" id="medicineQuery" aria-label={t("Search medicines","दवा खोजें")} maxLength={240} autoComplete="off" placeholder={t("Search medicine name","दवा का नाम खोजें")} value={query} onPaste={e=>{const text=e.clipboardData.getData("text");if(/[\r\n;]/.test(text)){e.preventDefault();void pasteMedicines(text);return;}const items=splitSearch(text);if(items.length>1 && items.every(s=>s.length<=240) && items.join("\n").length<=1500){e.preventDefault();openLines(items);}}} onChange={e=>{pasteVersion.current++;setPasteMessage("");setActiveLine(-1);update(e.target.value);}}/><button className="solid" disabled={!query.trim()}>{t("Search","खोजें")}</button></form>
+      {pasteMessage&&<p role="status">{pasteMessage}</p>}
       <Voice t={t} onText={s=>{const items=splitSearch(s);if(items.length>1)openLines(items);else{setActiveLine(-1);update(s);}}}/>
       <button className="photoButton" onClick={()=>setModal("photo")}>{t("Read a prescription photo","पर्चे की तस्वीर पढ़ें")}</button>
     </section>
+    <nav className="careLinks" aria-label={t("Medicine tools","दवा सुविधाएँ")}>
+      <a href="/records">{t("Prescriptions & refills","पर्चे और रीफ़िल")}</a>
+      <a href="/guide">{t("Medicine uses & differences","दवा के उपयोग और अंतर")}</a>
+      <a href="/downloads/DawaGhar.apk" download>{t("Download Android app","Android ऐप डाउनलोड करें")}</a>
+    </nav>
     {rxLines.length>0&&<section className="finderPanel rxQueue"><h2>{t("Your prescription","आपका पर्चा")}</h2><p>{t("Select a line to look it up.","खोजने के लिए एक पंक्ति चुनें।")}</p><div>{rxLines.map((line,i)=><button key={i} aria-pressed={activeLine===i} onClick={()=>{setActiveLine(i);update(line);}}><strong>{line}</strong><small>{readings[i]?readingLabel(readings[i]!,t):lineStatus(line)}</small></button>)}</div>
-      <Schedule lines={rxLines} t={t}/><button className="solid" onClick={()=>plan()}>{t("Compare shops for these medicines","इन दवाओं के लिए दुकानें देखें")}</button>
+      <Schedule lines={[...rxLines,...schedules.flat()]} t={t}/><button className="solid" onClick={()=>plan()}>{t("Compare shops for these medicines","इन दवाओं के लिए दुकानें देखें")}</button>
+      <button onClick={()=>{setRecordDraft(rxLines.map(name=>({name,code:null})));openSection("/records");}}>{t("Save reviewed prescription","जाँचा हुआ पर्चा सहेजें")}</button>
       {rxLines.length>1&&<details><summary>{t("Find a centre for this prescription","पूरे पर्चे के लिए केंद्र खोजें")}</summary><p>{t("Take all reviewed lines on one enquiry slip. Call the centre about each item before you travel.","सभी जाँची पंक्तियों की एक पूछताछ पर्ची लें। जाने से पहले केंद्र से हर दवा के बारे में पूछें।")}</p><Availability product={{code:null,name:""}} t={t} lines={rxLines}/></details>}
       <button className="textBtn" onClick={()=>{setRxLines([]);setActiveLine(-1);update("");}}>{t("Clear prescription","पर्चा हटाएँ")}</button></section>}
     {selected ? <section className="finderPanel" aria-label={t("Selected medicine","चुनी दवा")}><button className="textBtn" onClick={()=>{setSelected(null);search.current?.focus();}}>{t("← Back to search","← खोज पर वापस जाएँ")}</button>
@@ -263,6 +312,7 @@ function Finder(){
         {selected.retired&&<p>{t("Marked discontinued in the source listing.","स्रोत की सूची में बंद बताया गया है।")}</p>}
         <a href={selected.reference.startsWith("in:")?"https://www.kaggle.com/datasets/shudhanshusingh/az-medicine-dataset-of-india":"https://mor.nlm.nih.gov/RxNav/search?searchBy=RXCUI&searchTerm="+selected.reference.slice(3)} target="_blank" rel="noreferrer">{t("View source","स्रोत देखें")} ↗</a></>}
       {activeLine>=0&&<p>{t("Prescription line","पर्चे की पंक्ति")} · {rxLines[activeLine]}</p>}
+      <button onClick={()=>{setGuideMedicine(selected.code||selected.reference||selected.name);openSection("/guide");}}>{t("Look up uses and ingredient differences","उपयोग और घटकों का अंतर देखें")}</button>
       <button disabled={!!saved} onClick={()=>saveSelected(selected)}>{saved?t("Saved to my medicines","मेरी सूची में सहेजा गया"):t("Save to my medicines","मेरी सूची में सहेजें")}</button>
       {saveMessage&&<p role="status">{saveMessage}</p>}
       {identity(selected)&&!selected.retired&&!selected.reference?.startsWith("rx:")&&<><Alternatives key={medicineKey(selected)} p={selected} t={t}/><button className="solid" onClick={()=>plan(selected)}>{t("Add to trip comparison","दुकानों की तुलना में जोड़ें")}</button></>}

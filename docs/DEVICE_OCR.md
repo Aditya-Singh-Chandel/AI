@@ -1,0 +1,15 @@
+# On-device prescription reading
+
+With a photo selected, an Android citizen can choose “Read on this phone” with no account, service address or network connection. The installed app includes its printed English and Hindi reader, language data and public medicine names. Reading runs off the main thread. The on-device action keeps the image, OCR text and names on the phone.
+
+The result contains editable, unchecked medicine candidates. The reader preserves printed names, strengths, forms and release markers, omits identifying details and directions, and leaves a blank or unreadable page for manual entry. It does not infer dose, quantity or a missing medicine. Repeated scans preserve the citizen's existing rows. A result from an obsolete photo or closed editor cannot populate the current record. The citizen can explicitly choose their own server or Gemini for an additional reading.
+
+When a citizen replaces a photo, saving waits for decoding to finish. The new image starts with attachment consent unchecked. If the replacement cannot be opened, the citizen can review the previous photo again. Saving captures only the image that the citizen has approved for that record.
+
+The APK packages Tesseract4Android 4.9.0 for ARMv7, ARM64, x86 and x86-64. Its English and Hindi LSTM models come from tessdata_fast 4.1.0. The Android build verifies each download against its SHA-256 digest. Installed phones read the models from the signed APK. Distribution notices ship in `assets/notices`. [Android OCR library](https://github.com/adaptech-cz/Tesseract4Android/releases/tag/4.9.0) · [Tesseract fast language models](https://github.com/tesseract-ocr/tessdata_fast/tree/4.1.0)
+
+Run `python tests/verify_offline_ocr.py --apk PATH_TO_EVALUATION_APK` against the disposable Android emulator container used by the mobile verifier. The test installs a separately signed instrumentation package using the same local evaluation key. It removes the service address through the settings screen, disables network radios and renders synthetic prescriptions using the Android text shaper. It restores the previous radio and service settings at the end of the run.
+
+On the Android 30 x86-64 emulator, a synthetic English page yielded both printed names, strengths and forms, including the SR release marker. A Devanagari page yielded the single printed name, strength and unit exactly as written, “पैरासिटामोल ५०० मिलीग्राम”. All three candidates were initially unchecked. Re-reading a reviewed page kept its existing rows. Replacing the photo with a page of clinical notes yielded an empty result. These observations cover printed synthetic material on one emulator. Handwriting accuracy and physical handset latency require separate measurements.
+
+The release check also selected attachment storage for one image and held the replacement image stream open while pressing Save. The editor waited for the replacement, reset its photo checkbox and retained the reviewed medicine rows. The subsequent save produced a record without an attachment. The run used APK SHA-256 `169b7df5145844e66ba321fee379e04dafd982e7bc7a1d5fa77151b51cbac994`.

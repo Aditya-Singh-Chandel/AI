@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="in.dawaghar.offlineqa">
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+  <application android:label="DawaGhar offline OCR check"/>
+  <instrumentation android:name=".OfflineOcr" android:targetPackage="in.dawaghar.care"/>
+</manifest>

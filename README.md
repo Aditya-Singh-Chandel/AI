@@ -2,6 +2,8 @@
 
 DawaGhar is a bilingual medicine finder. Search by the name and strength on a prescription, review a photo transcription, find a listed centre by PIN, or compare whole-pack costs using a participating pharmacy's reported inventory. The rehearsal uses fictional shops in isolated rooms.
 
+Install the [DawaGhar Android application](web/downloads/DawaGhar.apk) on Android 8 or newer. Its printed-prescription reader, medicine cabinet, refill estimates, source-linked guide and public UP directory work offline. For optional Gemini reading and live pharmacy inventory, enter the HTTPS address of your DawaGhar installation in **Server settings**. [Android setup and demonstration](docs/MOBILE_CARE.md)
+
 ## Run locally
 
 Use Python 3.12. In PowerShell at the root of this repository run:
@@ -21,6 +23,9 @@ For optional Bhashini Hindi voice-clip transcription set `BHASHINI_INFERENCE_KEY
 ## Citizen and pharmacy workflows
 
 Start at `/` for English or Hindi search, voice input and reviewed prescription photos. The Gemini control sends the chosen image immediately. The local OCR button allows another reading of the same crop. Review names, strengths and release markers against the original before choosing a pack.
+
+* `/guide` groups the reviewed ingredients by use. A named medicine and optional age range narrow the source passages before bilingual embedding search. Each result identifies its publisher and links to the evidence. [Guide coverage and model](docs/knowledge-contract.md)
+* `/records` saves confirmed medicine lines in a signed-in citizen's account. The patient can add an age band, a reason in their own words and stock counts. The service includes each optional photo only on explicit consent. [Account records and refill calculations](docs/patient-records-contract.md)
 
 * `/plan` checks each confirmed medicine using a PIN or optional GPS. Enter the requested units or whole packs. Partner reports in the PIN and within 25 km of the origin are eligible. The exact combined-trip comparison supports eight distinct items and per-item results support forty. A voluntary same-presentation comparison uses explicit oral-solid ingredients, units, strength, form and release. Pharmacist review flags apply to narrow-therapeutic-index medicines. Lower-priced Indian brands require active partner observations and comparable unit prices.
 * `/directory` locates PMBI Kendras, including offline after the directory has downloaded. Online map tiles come from OpenStreetMap on opening the map. Distances are straight-line estimates. Share an enquiry using WhatsApp after reviewing the text.

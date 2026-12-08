@@ -10,7 +10,7 @@ The December 8 implementation and measured results are recorded in the [citizen 
 |---|---|
 | [Working prototype presentation](hackathon/DawaGhar-working-demo.pptx) | Rehearse the implemented citizen and demo-pharmacist flow, the India-only handwriting findings and the quote arithmetic. |
 | [Narrated practice video](hackathon/DawaGhar-pre-event-rehearsal.mp4) and [English captions](hackathon/DawaGhar-pre-event-rehearsal.srt) | Play locally with both files in the same folder. The recording shows the 7 December build. |
-| [Editable event deck](hackathon/DawaGhar-event-deck.pptx) | A proposed new partner feature, with room for the venue build, measurements and screenshots. Replace prompts with observed results. |
+| [Editable event deck](hackathon/DawaGhar-event-deck.pptx) | Team RAG’s seven slides in the supplied event template cover the Android application, source-grounded retrieval, measured OCR performance and the path to deployment. |
 | [Indian handwriting evidence](HANDWRITING_INDIA.md) | Source pages, image-selection rules, scored fields, limits and reproduction commands. |
 | [Owner’s guide](OWNER_GUIDE.md) | Existing backend, frontend, partner directory, OCR, health-programme references and worked basket arithmetic. |
 

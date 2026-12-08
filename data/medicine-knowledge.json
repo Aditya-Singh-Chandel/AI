@@ -1,0 +1,939 @@
+{
+  "schema_version": 1,
+  "sources": {
+    "nlem": {
+      "publisher": "CDSCO · Ministry of Health and Family Welfare",
+      "title": "National List of Essential Medicines 2022",
+      "url": "https://cdsco.gov.in/opencms/resources/UploadCDSCOWeb/2018/UploadConsumer/nlem2022.pdf",
+      "jurisdiction": "India"
+    },
+    "ncdc": {
+      "publisher": "National Centre for Disease Control",
+      "title": "Use antibiotics rationally",
+      "url": "https://ncdc.mohfw.gov.in/wp-content/uploads/2024/04/Message-on-Rationale-use-of-antibiotics-1.pdf",
+      "jurisdiction": "India"
+    },
+    "pmbi": {
+      "publisher": "Pharmaceuticals & Medical Devices Bureau of India",
+      "title": "Jan Aushadhi product MRP list",
+      "url": "https://janaushadhi.gov.in/product-portfolio/product-mrp-list",
+      "jurisdiction": "India"
+    },
+    "paraAdult": {
+      "publisher": "NHS",
+      "title": "Paracetamol for adults",
+      "url": "https://www.nhs.uk/medicines/paracetamol-for-adults/",
+      "jurisdiction": "United Kingdom"
+    },
+    "paraChild": {
+      "publisher": "NHS",
+      "title": "Paracetamol for children",
+      "url": "https://www.nhs.uk/medicines/paracetamol-for-children/",
+      "jurisdiction": "United Kingdom"
+    },
+    "ibuAdult": {
+      "publisher": "NHS",
+      "title": "Ibuprofen for adults",
+      "url": "https://www.nhs.uk/medicines/ibuprofen-for-adults/",
+      "jurisdiction": "United Kingdom"
+    },
+    "ibuChild": {
+      "publisher": "NHS",
+      "title": "Ibuprofen for children",
+      "url": "https://www.nhs.uk/medicines/ibuprofen-for-children/",
+      "jurisdiction": "United Kingdom"
+    },
+    "amox": {
+      "publisher": "NHS",
+      "title": "About amoxicillin",
+      "url": "https://www.nhs.uk/medicines/amoxicillin/about-amoxicillin/",
+      "jurisdiction": "United Kingdom"
+    },
+    "coamox": {
+      "publisher": "NHS",
+      "title": "Co-amoxiclav",
+      "url": "https://www.nhs.uk/medicines/co-amoxiclav/",
+      "jurisdiction": "United Kingdom"
+    },
+    "azith": {
+      "publisher": "NHS",
+      "title": "About azithromycin",
+      "url": "https://www.nhs.uk/medicines/azithromycin/about-azithromycin/",
+      "jurisdiction": "United Kingdom"
+    },
+    "azithFamily": {
+      "publisher": "NHS",
+      "title": "Common questions about azithromycin",
+      "url": "https://www.nhs.uk/medicines/azithromycin/common-questions-about-azithromycin/",
+      "jurisdiction": "United Kingdom"
+    },
+    "ceti": {
+      "publisher": "NHS",
+      "title": "About cetirizine",
+      "url": "https://www.nhs.uk/medicines/cetirizine/about-cetirizine/",
+      "jurisdiction": "United Kingdom"
+    },
+    "cetiChild": {
+      "publisher": "NHS",
+      "title": "Who can and cannot take cetirizine",
+      "url": "https://www.nhs.uk/medicines/cetirizine/who-can-and-cannot-take-cetirizine/",
+      "jurisdiction": "United Kingdom"
+    },
+    "levo": {
+      "publisher": "U.S. National Library of Medicine · DailyMed",
+      "title": "Levocetirizine dihydrochloride tablet label, sections 1.2 and 12.1",
+      "url": "https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=1ceff0e6-1e66-4494-b986-1bd23eb6813e",
+      "jurisdiction": "United States"
+    },
+    "met": {
+      "publisher": "NHS",
+      "title": "Metformin",
+      "url": "https://www.nhs.uk/medicines/metformin/",
+      "jurisdiction": "United Kingdom"
+    },
+    "metRx": {
+      "publisher": "U.S. National Library of Medicine · MedlinePlus",
+      "title": "Metformin drug information",
+      "url": "https://medlineplus.gov/druginfo/meds/a696005.html",
+      "jurisdiction": "United States"
+    },
+    "aml": {
+      "publisher": "NHS",
+      "title": "Amlodipine",
+      "url": "https://www.nhs.uk/medicines/amlodipine/",
+      "jurisdiction": "United Kingdom"
+    },
+    "ator": {
+      "publisher": "NHS",
+      "title": "Atorvastatin",
+      "url": "https://www.nhs.uk/medicines/atorvastatin/",
+      "jurisdiction": "United Kingdom"
+    }
+  },
+  "categories": [
+    {
+      "id": "pain",
+      "title": {
+        "en": "Pain and fever",
+        "hi": "दर्द और बुखार"
+      }
+    },
+    {
+      "id": "antibiotics",
+      "title": {
+        "en": "Antibiotics",
+        "hi": "एंटीबायोटिक"
+      }
+    },
+    {
+      "id": "allergy",
+      "title": {
+        "en": "Allergy",
+        "hi": "एलर्जी"
+      }
+    },
+    {
+      "id": "diabetes",
+      "title": {
+        "en": "Diabetes",
+        "hi": "मधुमेह"
+      }
+    },
+    {
+      "id": "heart",
+      "title": {
+        "en": "Blood pressure and cholesterol",
+        "hi": "रक्तचाप और कोलेस्ट्रॉल"
+      }
+    }
+  ],
+  "age_ranges": [
+    {
+      "id": "unknown",
+      "min_months": null,
+      "max_months_exclusive": null,
+      "label": {
+        "en": "Skip age",
+        "hi": "उम्र न बताएँ"
+      }
+    },
+    {
+      "id": "under_2_months",
+      "min_months": 0,
+      "max_months_exclusive": 2,
+      "label": {
+        "en": "Under 2 months",
+        "hi": "2 महीने से कम"
+      }
+    },
+    {
+      "id": "2_to_3_months",
+      "min_months": 2,
+      "max_months_exclusive": 3,
+      "label": {
+        "en": "2 to under 3 months",
+        "hi": "2 से 3 महीने से कम"
+      }
+    },
+    {
+      "id": "3_to_6_months",
+      "min_months": 3,
+      "max_months_exclusive": 6,
+      "label": {
+        "en": "3 to under 6 months",
+        "hi": "3 से 6 महीने से कम"
+      }
+    },
+    {
+      "id": "6_to_24_months",
+      "min_months": 6,
+      "max_months_exclusive": 24,
+      "label": {
+        "en": "6 to 23 months",
+        "hi": "6 से 23 महीने"
+      }
+    },
+    {
+      "id": "2_to_6_years",
+      "min_months": 24,
+      "max_months_exclusive": 72,
+      "label": {
+        "en": "2 to 5 years",
+        "hi": "2 से 5 साल"
+      }
+    },
+    {
+      "id": "6_to_12_years",
+      "min_months": 72,
+      "max_months_exclusive": 144,
+      "label": {
+        "en": "6 to 11 years",
+        "hi": "6 से 11 साल"
+      }
+    },
+    {
+      "id": "12_to_16_years",
+      "min_months": 144,
+      "max_months_exclusive": 192,
+      "label": {
+        "en": "12 to 15 years",
+        "hi": "12 से 15 साल"
+      }
+    },
+    {
+      "id": "16_to_18_years",
+      "min_months": 192,
+      "max_months_exclusive": 216,
+      "label": {
+        "en": "16 to 17 years",
+        "hi": "16 से 17 साल"
+      }
+    },
+    {
+      "id": "18_to_65_years",
+      "min_months": 216,
+      "max_months_exclusive": 780,
+      "label": {
+        "en": "18 to 64 years",
+        "hi": "18 से 64 साल"
+      }
+    },
+    {
+      "id": "65_plus",
+      "min_months": 780,
+      "max_months_exclusive": null,
+      "label": {
+        "en": "65 years and over",
+        "hi": "65 साल या अधिक"
+      }
+    }
+  ],
+  "medicines": [
+    {
+      "id": "paracetamol",
+      "name": {
+        "en": "Paracetamol",
+        "hi": "पैरासिटामोल"
+      },
+      "category": "pain",
+      "aliases": [
+        "acetaminophen",
+        "पेरासिटामोल",
+        "पैरासीटामोल"
+      ],
+      "catalogue_codes": [
+        "22",
+        "23",
+        "511",
+        "712",
+        "1743",
+        "1755",
+        "2060"
+      ],
+      "chunks": [
+        {
+          "id": "uses",
+          "title": {
+            "en": "Pain and fever",
+            "hi": "दर्द और बुखार"
+          },
+          "text": {
+            "en": "India’s essential medicines list includes paracetamol among medicines for relief of pain and fever. It lists tablets and oral liquids with several strengths.",
+            "hi": "भारत की आवश्यक दवा सूची में पैरासिटामोल को दर्द और बुखार की दवाओं में रखा गया है। सूची में कई क्षमताओं की गोलियाँ और मुँह से लेने वाली तरल दवाएँ हैं।"
+          },
+          "source_id": "nlem",
+          "terms": "usage use headache temperature fever pain bukhar dard उपयोग काम सिरदर्द बुखार"
+        },
+        {
+          "id": "infant",
+          "title": {
+            "en": "Ages 2 to under 3 months",
+            "hi": "2 से 3 महीने से कम उम्र"
+          },
+          "text": {
+            "en": "The NHS infant guidance at this age applies only to babies weighing over 4 kg who were born after 37 weeks of pregnancy. Ask a clinician to check the baby and the product.",
+            "hi": "इस उम्र के लिए एनएचएस की जानकारी केवल उन शिशुओं पर लागू होती है जिनका वजन 4 किलो से ज़्यादा हो और जिनका जन्म गर्भ के 37 सप्ताह के बाद हुआ हो। शिशु और दवा के बारे में चिकित्सक से पूछें।"
+          },
+          "source_id": "paraChild",
+          "terms": "baby infant weight premature जन्म वजन शिशु बच्चा",
+          "min_months": 2,
+          "max_months_exclusive": 3
+        },
+        {
+          "id": "children",
+          "title": {
+            "en": "Reading a child’s liquid label",
+            "hi": "बच्चे की तरल दवा का लेबल"
+          },
+          "text": {
+            "en": "Children’s paracetamol comes in different concentrations. Check the label, the child’s age and, when relevant, weight with a pharmacist.",
+            "hi": "बच्चों की तरल पैरासिटामोल में एक ही मात्रा के तरल में दवा की मात्रा अलग हो सकती है। फार्मासिस्ट से लेबल, बच्चे की उम्र और जहाँ ज़रूरी हो वजन की जाँच कराएँ।"
+          },
+          "source_id": "paraChild",
+          "terms": "strength suspension syrup liquid बच्चे सिरप सांद्रता वजन",
+          "min_months": 3,
+          "max_months_exclusive": 216
+        },
+        {
+          "id": "adult-label",
+          "title": {
+            "en": "Cold remedies with paracetamol",
+            "hi": "सर्दी की दवा में भी पैरासिटामोल"
+          },
+          "text": {
+            "en": "Some cold and flu remedies also contain paracetamol. Check all the ingredient labels with a pharmacist to avoid taking too much.",
+            "hi": "सर्दी-जुकाम की कुछ दवाओं में भी पैरासिटामोल होता है। ज़्यादा मात्रा लेने से बचने के लिए फार्मासिस्ट से सभी दवाओं के घटक जाँचें।"
+          },
+          "source_id": "paraAdult",
+          "terms": "duplicate double cold flu overdose duplication सर्दी खांसी जुकाम दोहरी मात्रा",
+          "min_months": 216
+        }
+      ],
+      "differences": [
+        {
+          "id": "liquid-tablet",
+          "title": {
+            "en": "Liquid concentration and tablet strength",
+            "hi": "तरल दवा और गोली की क्षमता"
+          },
+          "text": {
+            "en": "The Indian list includes a 500 mg tablet and a liquid labelled 125 mg per 5 mL. For the liquid, the volume printed after the strength is part of the label.",
+            "hi": "भारतीय सूची में 500 मिलीग्राम की गोली और 125 मिलीग्राम प्रति 5 मिलीलीटर वाली तरल दवा शामिल हैं। तरल दवा के लेबल पर क्षमता के साथ लिखी मात्रा भी पढ़ें।"
+          },
+          "source_id": "nlem",
+          "terms": "concentration tablet liquid mg ml अंतर क्षमता मिलीलीटर"
+        }
+      ]
+    },
+    {
+      "id": "ibuprofen",
+      "name": {
+        "en": "Ibuprofen",
+        "hi": "आइबुप्रोफेन"
+      },
+      "category": "pain",
+      "aliases": [
+        "इबुप्रोफेन"
+      ],
+      "catalogue_codes": [
+        "15",
+        "16",
+        "2567"
+      ],
+      "chunks": [
+        {
+          "id": "use",
+          "title": {
+            "en": "Pain and inflammation in adults",
+            "hi": "वयस्कों में दर्द और सूजन"
+          },
+          "text": {
+            "en": "Ibuprofen is an anti-inflammatory painkiller. The adult NHS guide describes its use for pain and swelling.",
+            "hi": "आइबुप्रोफेन दर्द और सूजन कम करने वाली दवा है। वयस्कों की एनएचएस जानकारी में इसके इन उपयोगों का वर्णन है।"
+          },
+          "source_id": "ibuAdult",
+          "terms": "uses use pain inflammation swelling दर्द सूजन काम",
+          "min_months": 216
+        },
+        {
+          "id": "infant",
+          "title": {
+            "en": "Infant weight and age",
+            "hi": "शिशु का वजन और उम्र"
+          },
+          "text": {
+            "en": "For babies aged 3 to under 6 months, the NHS infant-liquid instructions require a weight over 5 kg. A clinician or pharmacist can check the product and the baby’s weight.",
+            "hi": "3 से 6 महीने से कम उम्र के शिशुओं के लिए एनएचएस की तरल दवा संबंधी जानकारी में वजन 5 किलो से अधिक होना ज़रूरी है। शिशु का वजन और दवा चिकित्सक या फार्मासिस्ट से जाँचें।"
+          },
+          "source_id": "ibuChild",
+          "terms": "baby infant weight age बच्चे शिशु वजन",
+          "min_months": 3,
+          "max_months_exclusive": 6
+        },
+        {
+          "id": "child-label",
+          "title": {
+            "en": "Checking a child’s formulation",
+            "hi": "बच्चे की दवा का रूप जाँचें"
+          },
+          "text": {
+            "en": "The children’s guide describes ibuprofen for pain and fever. The liquid comes in different concentrations. Check the age instructions on the particular pack.",
+            "hi": "बच्चों की एनएचएस जानकारी में दर्द और बुखार के लिए आइबुप्रोफेन का वर्णन है। तरल दवा अलग-अलग क्षमताओं में मिलती है। उस पैक पर उम्र के निर्देश पढ़ें।"
+          },
+          "source_id": "ibuChild",
+          "terms": "pain fever syrup liquid strength child age बुखार दर्द सिरप बच्चे",
+          "min_months": 6,
+          "max_months_exclusive": 216
+        },
+        {
+          "id": "packs",
+          "title": {
+            "en": "Indian tablet labels",
+            "hi": "भारत में गोली के लेबल"
+          },
+          "text": {
+            "en": "Jan Aushadhi lists ibuprofen tablets in 200 mg and 400 mg presentations. The strength on the prescribed pack identifies the presentation.",
+            "hi": "जन औषधि में आइबुप्रोफेन की 200 मिलीग्राम और 400 मिलीग्राम गोलियाँ सूचीबद्ध हैं। पर्चे पर लिखी क्षमता से सही पैक की पहचान करें।"
+          },
+          "source_id": "pmbi",
+          "terms": "tablet strength type mg क्षमता गोली"
+        }
+      ],
+      "differences": []
+    },
+    {
+      "id": "amoxicillin",
+      "name": {
+        "en": "Amoxicillin",
+        "hi": "अमॉक्सिसिलिन"
+      },
+      "category": "antibiotics",
+      "aliases": [
+        "amoxycillin",
+        "amoxicillin trihydrate",
+        "amoxycillin trihydrate",
+        "अमोक्सिसिलिन"
+      ],
+      "catalogue_codes": [
+        "42",
+        "43",
+        "44",
+        "45"
+      ],
+      "chunks": [
+        {
+          "id": "use",
+          "title": {
+            "en": "A penicillin antibiotic",
+            "hi": "पेनिसिलिन समूह की एंटीबायोटिक"
+          },
+          "text": {
+            "en": "Amoxicillin is a prescription antibiotic in the penicillin family. Clinicians use it for selected bacterial infections, including some chest and dental infections.",
+            "hi": "अमॉक्सिसिलिन पेनिसिलिन समूह की एंटीबायोटिक है जो पर्चे पर दी जाती है। चिकित्सक इसे कुछ जीवाणु संक्रमणों में लिखते हैं, जैसे छाती या दाँत के कुछ संक्रमण।"
+          },
+          "source_id": "amox",
+          "terms": "uses use antibiotic infection tooth dental chest उपयोग काम दांत संक्रमण"
+        },
+        {
+          "id": "antibiotic-use",
+          "title": {
+            "en": "Reusing an old prescription",
+            "hi": "पुराना पर्चा दोबारा इस्तेमाल करना"
+          },
+          "text": {
+            "en": "India’s NCDC advises using an antibiotic only for the course prescribed for the current illness. Reusing an earlier prescription can lead to unwanted effects and antibiotic resistance.",
+            "hi": "भारत का एनसीडीसी मौजूदा बीमारी के लिए लिखे गए कोर्स के अनुसार ही एंटीबायोटिक लेने को कहता है। पिछला पर्चा दोबारा इस्तेमाल करने से दुष्प्रभाव और एंटीबायोटिक प्रतिरोध का खतरा रहता है।"
+          },
+          "source_id": "ncdc",
+          "terms": "refill repeat reuse leftovers cold cough पिछली बची सर्दी खांसी जुकाम कोर्स"
+        }
+      ],
+      "differences": [
+        {
+          "id": "extra-ingredient",
+          "title": {
+            "en": "Amoxicillin and co-amoxiclav",
+            "hi": "अमॉक्सिसिलिन और को-अमॉक्सिक्लैव"
+          },
+          "text": {
+            "en": "India’s essential medicines list has separate entries for amoxicillin alone and amoxicillin with clavulanic acid. Co-amoxiclav is the two-ingredient medicine. Check both names on the prescription.",
+            "hi": "भारत की आवश्यक दवा सूची में केवल अमॉक्सिसिलिन और अमॉक्सिसिलिन के साथ क्लैवुलैनिक एसिड की अलग प्रविष्टियाँ हैं। को-अमॉक्सिक्लैव में दोनों घटक होते हैं। पर्चे पर दोनों नाम देखें।"
+          },
+          "source_id": "nlem",
+          "terms": "clavulanate combination salt difference similar अंतर साल्ट घटक"
+        },
+        {
+          "id": "antibiotic-families",
+          "title": {
+            "en": "Two antibiotic families",
+            "hi": "एंटीबायोटिक के दो समूह"
+          },
+          "text": {
+            "en": "Azithromycin belongs to the macrolide family. Amoxicillin belongs to the penicillin family. The drug names identify different active ingredients.",
+            "hi": "एज़िथ्रोमाइसिन मैक्रोलाइड समूह में आता है। अमॉक्सिसिलिन पेनिसिलिन समूह में आता है। इन दवाओं के सक्रिय घटक अलग हैं।"
+          },
+          "source_id": "azithFamily",
+          "terms": "family difference comparison समान अंतर एंटीबायोटिक"
+        }
+      ]
+    },
+    {
+      "id": "co-amoxiclav",
+      "name": {
+        "en": "Co-amoxiclav",
+        "hi": "को-अमॉक्सिक्लैव"
+      },
+      "category": "antibiotics",
+      "aliases": [
+        "co amoxiclav",
+        "amoxicillin + clavulanic acid",
+        "amoxicillin + potassium clavulanate",
+        "amoxycillin + potassium clavulanate"
+      ],
+      "catalogue_codes": [
+        "36",
+        "39",
+        "401",
+        "402",
+        "1505",
+        "1506"
+      ],
+      "chunks": [
+        {
+          "id": "use",
+          "title": {
+            "en": "Combination antibiotic",
+            "hi": "संयोजन एंटीबायोटिक"
+          },
+          "text": {
+            "en": "Co-amoxiclav is prescribed for certain bacterial infections. It is available as tablets and oral liquid. The prescriber chooses the course for the infection.",
+            "hi": "को-अमॉक्सिक्लैव कुछ जीवाणु संक्रमणों के लिए पर्चे पर दी जाती है। इसकी गोली और मुँह से लेने वाली तरल दवा मिलती है। चिकित्सक संक्रमण के अनुसार कोर्स तय करते हैं।"
+          },
+          "source_id": "coamox",
+          "terms": "uses use antibiotic combination infection liquid उपयोग काम संक्रमण"
+        },
+        {
+          "id": "antibiotic-use",
+          "title": {
+            "en": "Reusing an old prescription",
+            "hi": "पुराना पर्चा दोबारा इस्तेमाल करना"
+          },
+          "text": {
+            "en": "India’s NCDC advises using an antibiotic only for the course prescribed for the current illness. Reusing an earlier prescription can lead to unwanted effects and antibiotic resistance.",
+            "hi": "भारत का एनसीडीसी मौजूदा बीमारी के लिए लिखे गए कोर्स के अनुसार ही एंटीबायोटिक लेने को कहता है। पिछला पर्चा दोबारा इस्तेमाल करने से दुष्प्रभाव और एंटीबायोटिक प्रतिरोध का खतरा रहता है।"
+          },
+          "source_id": "ncdc",
+          "terms": "refill repeat reuse leftovers cold cough पिछली बची सर्दी खांसी जुकाम कोर्स"
+        }
+      ],
+      "differences": [
+        {
+          "id": "extra-ingredient",
+          "title": {
+            "en": "Amoxicillin and co-amoxiclav",
+            "hi": "अमॉक्सिसिलिन और को-अमॉक्सिक्लैव"
+          },
+          "text": {
+            "en": "India’s essential medicines list has separate entries for amoxicillin alone and amoxicillin with clavulanic acid. Co-amoxiclav is the two-ingredient medicine. Check both names on the prescription.",
+            "hi": "भारत की आवश्यक दवा सूची में केवल अमॉक्सिसिलिन और अमॉक्सिसिलिन के साथ क्लैवुलैनिक एसिड की अलग प्रविष्टियाँ हैं। को-अमॉक्सिक्लैव में दोनों घटक होते हैं। पर्चे पर दोनों नाम देखें।"
+          },
+          "source_id": "nlem",
+          "terms": "clavulanate combination salt difference similar अंतर साल्ट घटक"
+        }
+      ]
+    },
+    {
+      "id": "azithromycin",
+      "name": {
+        "en": "Azithromycin",
+        "hi": "एज़िथ्रोमाइसिन"
+      },
+      "category": "antibiotics",
+      "aliases": [
+        "अजिथ्रोमाइसिन",
+        "एजिथ्रोमाइसिन"
+      ],
+      "catalogue_codes": [
+        "18",
+        "47",
+        "48",
+        "72",
+        "1521"
+      ],
+      "chunks": [
+        {
+          "id": "use",
+          "title": {
+            "en": "A macrolide antibiotic",
+            "hi": "मैक्रोलाइड समूह की एंटीबायोटिक"
+          },
+          "text": {
+            "en": "Azithromycin is a macrolide antibiotic prescribed for certain bacterial infections, including some chest and skin infections.",
+            "hi": "एज़िथ्रोमाइसिन मैक्रोलाइड समूह की एंटीबायोटिक है। चिकित्सक इसे छाती और त्वचा के कुछ जीवाणु संक्रमणों में लिखते हैं।"
+          },
+          "source_id": "azith",
+          "terms": "uses use chest skin infections उपयोग काम संक्रमण त्वचा"
+        },
+        {
+          "id": "antibiotic-use",
+          "title": {
+            "en": "Reusing an old prescription",
+            "hi": "पुराना पर्चा दोबारा इस्तेमाल करना"
+          },
+          "text": {
+            "en": "India’s NCDC advises using an antibiotic only for the course prescribed for the current illness. Reusing an earlier prescription can lead to unwanted effects and antibiotic resistance.",
+            "hi": "भारत का एनसीडीसी मौजूदा बीमारी के लिए लिखे गए कोर्स के अनुसार ही एंटीबायोटिक लेने को कहता है। पिछला पर्चा दोबारा इस्तेमाल करने से दुष्प्रभाव और एंटीबायोटिक प्रतिरोध का खतरा रहता है।"
+          },
+          "source_id": "ncdc",
+          "terms": "refill repeat reuse leftovers cold cough पिछली बची सर्दी खांसी जुकाम कोर्स"
+        }
+      ],
+      "differences": [
+        {
+          "id": "antibiotic-families",
+          "title": {
+            "en": "Two antibiotic families",
+            "hi": "एंटीबायोटिक के दो समूह"
+          },
+          "text": {
+            "en": "Azithromycin belongs to the macrolide family. Amoxicillin belongs to the penicillin family. The drug names identify different active ingredients.",
+            "hi": "एज़िथ्रोमाइसिन मैक्रोलाइड समूह में आता है। अमॉक्सिसिलिन पेनिसिलिन समूह में आता है। इन दवाओं के सक्रिय घटक अलग हैं।"
+          },
+          "source_id": "azithFamily",
+          "terms": "family difference comparison समान अंतर एंटीबायोटिक"
+        }
+      ]
+    },
+    {
+      "id": "cetirizine",
+      "name": {
+        "en": "Cetirizine",
+        "hi": "सेटिरिज़िन"
+      },
+      "category": "allergy",
+      "aliases": [
+        "cetirizine hydrochloride",
+        "cetirizine dihydrochloride",
+        "सिट्रिजिन",
+        "सेटिरिजिन"
+      ],
+      "catalogue_codes": [
+        "239",
+        "2491"
+      ],
+      "chunks": [
+        {
+          "id": "use",
+          "title": {
+            "en": "Allergy symptoms",
+            "hi": "एलर्जी के लक्षण"
+          },
+          "text": {
+            "en": "Cetirizine is an antihistamine used for allergy symptoms such as hay fever and hives. Some people still feel sleepy after taking it.",
+            "hi": "सेटिरिज़िन एंटीहिस्टामिन है जो परागकणों से एलर्जी और पित्ती जैसे लक्षणों के लिए दी जाती है। इसे लेने के बाद कुछ लोगों को नींद आ सकती है।"
+          },
+          "source_id": "ceti",
+          "terms": "uses use allergy runny nose itching rash skin sleepy drowsiness काम नाक खुजली दाने नींद एलर्जी"
+        },
+        {
+          "id": "child-form",
+          "title": {
+            "en": "Liquid for ages 2 to 5",
+            "hi": "2 से 5 साल के बच्चों की तरल दवा"
+          },
+          "text": {
+            "en": "The NHS describes the liquid formulation for children aged 2 to 5. Check the strength and the local product’s age instructions with a pharmacist.",
+            "hi": "एनएचएस 2 से 5 साल के बच्चों के लिए तरल दवा का वर्णन करता है। स्थानीय पैक की क्षमता और उम्र संबंधी निर्देश फार्मासिस्ट से जाँचें।"
+          },
+          "source_id": "cetiChild",
+          "terms": "child children age liquid बच्चे उम्र तरल सिरप",
+          "min_months": 24,
+          "max_months_exclusive": 72
+        }
+      ],
+      "differences": [
+        {
+          "id": "molecular-forms",
+          "title": {
+            "en": "Cetirizine and levocetirizine",
+            "hi": "सेटिरिज़िन और लेवोसेटिरिज़िन"
+          },
+          "text": {
+            "en": "Cetirizine contains two mirror-image forms of a molecule. Levocetirizine is the active R form. The names on the two packs identify different compositions. Ask a pharmacist before changing a product.",
+            "hi": "सेटिरिज़िन में एक अणु के दो रूप होते हैं जो एक-दूसरे की दर्पण छवि हैं। लेवोसेटिरिज़िन इनमें से सक्रिय आर रूप है। दोनों पैक के नाम अलग संयोजन बताते हैं। दवा बदलने से पहले फार्मासिस्ट से पूछें।"
+          },
+          "source_id": "levo",
+          "terms": "similar salt difference composition difference molecule mirror समान साल्ट घटक अंतर"
+        }
+      ]
+    },
+    {
+      "id": "levocetirizine",
+      "name": {
+        "en": "Levocetirizine",
+        "hi": "लेवोसेटिरिज़िन"
+      },
+      "category": "allergy",
+      "aliases": [
+        "levocetirizine hydrochloride",
+        "levocetirizine dihydrochloride",
+        "लेवोसेटिरिजिन"
+      ],
+      "catalogue_codes": [
+        "1683",
+        "2698",
+        "2699"
+      ],
+      "chunks": [
+        {
+          "id": "class",
+          "title": {
+            "en": "An antihistamine",
+            "hi": "एंटीहिस्टामिन समूह"
+          },
+          "text": {
+            "en": "Levocetirizine blocks the action of histamine at H1 receptors, a mechanism shared by medicines in this allergy medicine group.",
+            "hi": "लेवोसेटिरिज़िन शरीर में एच1 रिसेप्टर पर हिस्टामिन का असर रोकती है। एलर्जी की इस श्रेणी की दवाएँ इसी तरह काम करती हैं।"
+          },
+          "source_id": "levo",
+          "terms": "use works antihistamine allergy histamine एलर्जी उपयोग काम हिस्टामिन"
+        },
+        {
+          "id": "tablet-label",
+          "title": {
+            "en": "A tablet label for chronic hives",
+            "hi": "लंबे समय की पित्ती के लिए गोली का लेबल"
+          },
+          "text": {
+            "en": "This U.S. tablet label describes treatment for the skin symptoms of chronic unexplained hives in adults and children aged 6 years and over. Check the Indian product leaflet for the prescribed pack.",
+            "hi": "अमेरिकी गोली के इस लेबल में 6 साल या अधिक उम्र के बच्चों और वयस्कों में लंबे समय की अज्ञात कारण वाली पित्ती के त्वचा लक्षणों का वर्णन है। अपने पैक का भारतीय निर्देश पत्र देखें।"
+          },
+          "source_id": "levo",
+          "terms": "urticaria skin itch hives rash एलर्जी त्वचा खुजली पित्ती",
+          "min_months": 72
+        }
+      ],
+      "differences": [
+        {
+          "id": "molecular-forms",
+          "title": {
+            "en": "Cetirizine and levocetirizine",
+            "hi": "सेटिरिज़िन और लेवोसेटिरिज़िन"
+          },
+          "text": {
+            "en": "Cetirizine contains two mirror-image forms of a molecule. Levocetirizine is the active R form. The names on the two packs identify different compositions. Ask a pharmacist before changing a product.",
+            "hi": "सेटिरिज़िन में एक अणु के दो रूप होते हैं जो एक-दूसरे की दर्पण छवि हैं। लेवोसेटिरिज़िन इनमें से सक्रिय आर रूप है। दोनों पैक के नाम अलग संयोजन बताते हैं। दवा बदलने से पहले फार्मासिस्ट से पूछें।"
+          },
+          "source_id": "levo",
+          "terms": "similar salt difference composition difference molecule mirror समान साल्ट घटक अंतर"
+        }
+      ]
+    },
+    {
+      "id": "metformin",
+      "name": {
+        "en": "Metformin",
+        "hi": "मेटफॉर्मिन"
+      },
+      "category": "diabetes",
+      "aliases": [
+        "metformin hydrochloride",
+        "मेटफ़ॉर्मिन"
+      ],
+      "catalogue_codes": [
+        "144",
+        "145",
+        "372",
+        "960",
+        "2706"
+      ],
+      "chunks": [
+        {
+          "id": "use",
+          "title": {
+            "en": "Type 2 diabetes",
+            "hi": "टाइप 2 मधुमेह"
+          },
+          "text": {
+            "en": "Metformin is a prescription medicine used to help control blood glucose in type 2 diabetes. A health professional monitors the treatment.",
+            "hi": "मेटफॉर्मिन पर्चे पर दी जाने वाली दवा है जो टाइप 2 मधुमेह में रक्त शर्करा नियंत्रित करने में मदद करती है। स्वास्थ्यकर्मी उपचार की निगरानी करते हैं।"
+          },
+          "source_id": "met",
+          "terms": "uses use sugar glucose diabetes blood sugar madhumeh शुगर डायबिटीज उपयोग काम मधुमेह"
+        },
+        {
+          "id": "review",
+          "title": {
+            "en": "Checks during treatment",
+            "hi": "इलाज के दौरान जाँच"
+          },
+          "text": {
+            "en": "The prescriber may order blood tests to check kidney function and the body’s response to metformin. Keep scheduled review appointments and bring the current pack.",
+            "hi": "चिकित्सक मेटफॉर्मिन के असर और गुर्दे के काम की जाँच के लिए खून की जाँच करा सकते हैं। तय समय पर जाँच के लिए जाएँ और मौजूदा पैक साथ रखें।"
+          },
+          "source_id": "metRx",
+          "terms": "refill follow up chronic review monitoring kidney test kidneys जांच जाँच रिफिल किडनी गुर्दा"
+        }
+      ],
+      "differences": [
+        {
+          "id": "release",
+          "title": {
+            "en": "Standard and extended-release tablets",
+            "hi": "सामान्य और धीरे दवा छोड़ने वाली गोलियाँ"
+          },
+          "text": {
+            "en": "Metformin tablets come in standard and extended-release forms. Extended-release tablets release medicine over a longer period. Check the release wording on the prescription and the pack with the pharmacist.",
+            "hi": "मेटफॉर्मिन की सामान्य और एक्सटेंडेड-रिलीज़ गोलियाँ मिलती हैं। एक्सटेंडेड-रिलीज़ गोली लंबे समय तक दवा छोड़ती है। पर्चे और पैक पर रिलीज़ का प्रकार फार्मासिस्ट से मिलाएँ।"
+          },
+          "source_id": "metRx",
+          "terms": "extended slow immediate sustained release sr xr er difference अंतर एसआर धीरे रिलीज़"
+        }
+      ]
+    },
+    {
+      "id": "amlodipine",
+      "name": {
+        "en": "Amlodipine",
+        "hi": "एम्लोडिपिन"
+      },
+      "category": "heart",
+      "aliases": [
+        "amlodipine besilate",
+        "amlodipine besylate",
+        "एम्लोडिपीन",
+        "अम्लोडिपिन"
+      ],
+      "catalogue_codes": [
+        "264",
+        "2050",
+        "2490"
+      ],
+      "chunks": [
+        {
+          "id": "use",
+          "title": {
+            "en": "Blood pressure and angina",
+            "hi": "रक्तचाप और एनजाइना"
+          },
+          "text": {
+            "en": "Amlodipine helps lower high blood pressure. Doctors also prescribe it to prevent attacks of angina, a type of chest pain.",
+            "hi": "एम्लोडिपिन उच्च रक्तचाप घटाने में मदद करती है। चिकित्सक इसे एनजाइना नाम के सीने के दर्द के दौरे रोकने के लिए भी लिखते हैं।"
+          },
+          "source_id": "aml",
+          "terms": "uses use high blood pressure hypertension bp angina heart बीपी छाती उपयोग काम रक्तचाप"
+        },
+        {
+          "id": "review",
+          "title": {
+            "en": "Long-term prescription",
+            "hi": "लंबे समय का पर्चा"
+          },
+          "text": {
+            "en": "Treatment for high blood pressure or angina often continues long term. The prescriber sets the duration. Check the latest prescription when planning a refill.",
+            "hi": "उच्च रक्तचाप या एनजाइना का इलाज अक्सर लंबे समय तक चलता है। अवधि चिकित्सक तय करते हैं। अगली बार दवा लेने से पहले नया पर्चा जाँचें।"
+          },
+          "source_id": "aml",
+          "terms": "refill chronic treatment duration continue रिफिल अवधि नियमित"
+        }
+      ],
+      "differences": [
+        {
+          "id": "combination",
+          "title": {
+            "en": "Amlodipine alone and with atenolol",
+            "hi": "केवल एम्लोडिपिन और एटेनोलोल के साथ एम्लोडिपिन"
+          },
+          "text": {
+            "en": "Jan Aushadhi code 264 lists amlodipine 5 mg. Code 263 lists amlodipine 5 mg with atenolol 50 mg. The second pack contains an additional blood-pressure medicine.",
+            "hi": "जन औषधि कोड 264 में एम्लोडिपिन 5 मिलीग्राम है। कोड 263 में एम्लोडिपिन 5 मिलीग्राम के साथ एटेनोलोल 50 मिलीग्राम है। दूसरे पैक में रक्तचाप की एक अतिरिक्त दवा है।"
+          },
+          "source_id": "pmbi",
+          "terms": "combination extra ingredient atenolol mix अंतर समान अतिरिक्त घटक"
+        }
+      ]
+    },
+    {
+      "id": "atorvastatin",
+      "name": {
+        "en": "Atorvastatin",
+        "hi": "एटोरवास्टेटिन"
+      },
+      "category": "heart",
+      "aliases": [
+        "atorvastatin calcium",
+        "एटोरवास्टैटिन"
+      ],
+      "catalogue_codes": [
+        "266",
+        "267",
+        "456",
+        "2076",
+        "2148"
+      ],
+      "chunks": [
+        {
+          "id": "use",
+          "title": {
+            "en": "Cholesterol and heart health",
+            "hi": "कोलेस्ट्रॉल और हृदय स्वास्थ्य"
+          },
+          "text": {
+            "en": "Atorvastatin is a statin that lowers cholesterol. It is also prescribed to reduce the risk of heart attack or stroke in certain people.",
+            "hi": "एटोरवास्टेटिन स्टैटिन समूह की दवा है जो कोलेस्ट्रॉल कम करती है। कुछ लोगों में दिल के दौरे या स्ट्रोक का खतरा घटाने के लिए भी इसे लिखा जाता है।"
+          },
+          "source_id": "ator",
+          "terms": "uses use cholesterol lipid statin heart stroke उपयोग काम वसा हृदय कोलेस्ट्रॉल"
+        },
+        {
+          "id": "review",
+          "title": {
+            "en": "Keeping a refill on schedule",
+            "hi": "समय पर दवा की अगली आपूर्ति"
+          },
+          "text": {
+            "en": "The NHS explains that cholesterol can rise again after atorvastatin is stopped. Discuss a gap in supply or a planned change with your prescriber.",
+            "hi": "एनएचएस के अनुसार एटोरवास्टेटिन बंद होने पर कोलेस्ट्रॉल फिर बढ़ सकता है। दवा की आपूर्ति में रुकावट या बदलाव हो तो अपने चिकित्सक से बात करें।"
+          },
+          "source_id": "ator",
+          "terms": "refill chronic gap stop long term review रिफिल स्टॉक खत्म नियमित"
+        }
+      ],
+      "differences": [
+        {
+          "id": "different-strengths",
+          "title": {
+            "en": "Check the tablet strength",
+            "hi": "गोली की क्षमता जाँचें"
+          },
+          "text": {
+            "en": "Jan Aushadhi lists separate atorvastatin products for 10 mg and 20 mg tablets, codes 266 and 267. Check the strength written on the prescription when requesting a refill.",
+            "hi": "जन औषधि में एटोरवास्टेटिन 10 और 20 मिलीग्राम के अलग उत्पाद हैं, जिनके कोड 266 और 267 हैं। दोबारा दवा लेते समय पर्चे पर लिखी क्षमता जाँचें।"
+          },
+          "source_id": "pmbi",
+          "terms": "strength tablet difference refill समान अंतर क्षमता गोली"
+        }
+      ]
+    }
+  ]
+}
