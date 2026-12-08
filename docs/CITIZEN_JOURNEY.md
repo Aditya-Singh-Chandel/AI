@@ -10,6 +10,8 @@ On the account, prescription and refill screens, a citizen can register and sign
 
 SQLite installations keep their data and current filenames. An operator can configure PostgreSQL through a private environment setting for shared transactional storage. Moving existing records is an explicit, validated copy into an empty destination. Failed imports roll back. Live data and credentials stay outside Git.
 
+Clicking Sign out immediately closes private views. Navigating to another page or closing the tab while the server acknowledges the request preserves the pending sign-out. The next visit completes it before reading account data. A delayed sign-out for an older session leaves a newer login usable. If the network is offline, private pages offer a retry.
+
 Verification covers both languages, narrow screens, invalid inputs, guest and signed-in paths, durable data, distinct live and sample results, and both database engines.
 
 A live lookup uses the PIN and nearby participating pharmacies. Each requested line distinguishes a fresh offer, a reported shortage, an old report and an area awaiting reports. When coverage is missing, the next step is a listed public counter with contact details. Example stock stays an explicit choice. A confirmed partner reply updates the citizen’s stock status.

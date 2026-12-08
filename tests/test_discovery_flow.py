@@ -157,6 +157,23 @@ class DiscoveryFlowTests(unittest.TestCase):
                     if expected==200:
                         self.assertEqual(read.json()["lines"][0]["text"],entries[0]["text"])
 
+    def test_resumed_logout_only_revokes_the_session_that_requested_it(self):
+        guest = self.client.get("/citizen-api/me").json()
+        for name in ("earlier","later"):
+            res = self.client.post("/citizen-api/register",json={"username":name,"password":"synthetic-password"})
+            res.raise_for_status()
+            if name=="earlier":
+                old_scope = res.json()["session_scope"]
+                self.client.post("/citizen-api/logout",headers={"X-Logout-Scope":old_scope}).raise_for_status()
+                self.assertEqual(self.client.get("/citizen-api/me").json(),guest)
+        new_scope = res.json()["session_scope"]
+        self.assertNotEqual(old_scope,new_scope)
+        late = self.client.post("/citizen-api/logout",headers={"X-Logout-Scope":old_scope})
+        self.assertNotIn("set-cookie",late.headers)
+        self.assertEqual(self.client.get("/citizen-api/me").json()["username"],"later")
+        self.client.post("/citizen-api/logout",headers={"X-Logout-Scope":new_scope}).raise_for_status()
+        self.assertEqual(self.client.get("/citizen-api/me").json(),guest)
+
     def test_optional_private_review_object_lifecycle(self):
         from unittest.mock import Mock
         import review_objects

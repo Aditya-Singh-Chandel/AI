@@ -1,7 +1,17 @@
 import {useId, useState, type FormEvent} from "react";
 import {HttpError, json, post, money, medicineKey, visitKey, type Product, type T} from "./common";
 
-export type Profile={username:string|null;demo?:boolean;medicines:(Product & {id?:number})[]};
+export type Profile={username:string|null;demo?:boolean;session_scope?:string;medicines:(Product & {id?:number})[]};
+export const logoutKey="dawaghar.pendingSignOut";
+let pendingRequest:{scope:string;completion:Promise<void>}|null=null;
+export function pendingSignOut(){return localStorage.getItem(logoutKey);}
+export function finishSignOut(scope:string):Promise<void>{
+  if(pendingRequest?.scope===scope)return pendingRequest.completion;
+  const completion=json("/citizen-api/logout",{method:"POST",keepalive:true,cache:"no-store",headers:{"X-Logout-Scope":scope}})
+    .then(()=>{if(pendingSignOut()===scope)localStorage.removeItem(logoutKey);})
+    .finally(()=>{if(pendingRequest?.scope===scope)pendingRequest=null;});
+  pendingRequest={scope,completion};return completion;
+}
 export function sessionChanged(){
   window.dispatchEvent(new Event("dawaghar-session"));
   if("BroadcastChannel" in window){
@@ -64,10 +74,21 @@ export function SignIn({t,success}:{t:T;success:(p:Profile)=>void}){
 
 export function Account({t,profile,change}:{t:T;profile:Profile;change:(p:Profile)=>void}){
   const [notice,setNotice]=useState("");
+  async function signOut(){
+    try{
+      if(profile.session_scope){
+        localStorage.setItem(logoutKey,profile.session_scope);
+        sessionChanged();
+      }else{
+        await json("/citizen-api/logout",{method:"POST",keepalive:true});
+        change({username:null,medicines:[]});sessionChanged();
+      }
+    }catch{setNotice(t("Sign-out failed. Retry.","साइन आउट विफल। फिर प्रयास करें।"));}
+  }
   return <section className="finderPanel accountPage"><h1>{t("My account","मेरा खाता")}</h1>
     {profile.username?<><p>{t("Signed in as","इस आईडी से साइन इन है")} <strong>{profile.username}</strong></p>
       <div className="buttonRow"><a className="action solid" href="/records">{t("Open my prescriptions","मेरे पर्चे खोलें")}</a>
-      <button onClick={async()=>{try{await post("/citizen-api/logout",{});change({username:null,medicines:[]});sessionChanged();}catch{setNotice(t("Sign-out failed. Retry.","साइन आउट विफल। फिर प्रयास करें।"));}}}>{t("Sign out","साइन आउट")}</button></div></>:
+      <button onClick={signOut}>{t("Sign out","साइन आउट")}</button></div></>:
       <><p>{t("Sign in to keep your prescriptions, medicines and refill counts across visits.","अपने पर्चे, दवाएँ और रीफ़िल की गिनती अगली बार के लिए सहेजें।")}</p><SignIn t={t} success={p=>{
         change(p);
         const next=new URLSearchParams(location.search).get("next");

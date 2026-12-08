@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { AskShop,Planner } from "./planner";
-import {Account, SavedMedicines, type Profile} from "./account";
+import {Account, SavedMedicines, finishSignOut, logoutKey, pendingSignOut, type Profile} from "./account";
 import {Refills} from "./refills";
 import {Illness} from "./illness";
 import {SiteNavigation, SiteFooter, Steps} from "./navigation";
@@ -163,14 +163,19 @@ function Finder(){
     let active=true,seq=0;
     function refresh(){
       const index=++seq;
-      api<Profile>("/citizen-api/me").then(p=>{if(active&&index===seq){setAccount(p);setAccountError(false);}})
+      const scope=pendingSignOut();
+      if(scope){setAccount(null);setAccountError(false);}
+      const finish=scope?finishSignOut(scope):Promise.resolve();
+      finish.then(()=>api<Profile>("/citizen-api/me")).then(p=>{if(active&&index===seq&&!pendingSignOut()){setAccount(p);setAccountError(false);}})
         .catch(()=>{if(active&&index===seq){setAccount(null);setAccountError(true);}});
     }
     refresh();
     const channel="BroadcastChannel" in window?new BroadcastChannel("dawaghar-citizen-session"):null;
     if(channel)channel.onmessage=refresh;
+    const changedStorage=(e:StorageEvent)=>{if(e.key===logoutKey)refresh();};
+    window.addEventListener("storage",changedStorage);
     window.addEventListener("dawaghar-session",refresh);window.addEventListener("focus",refresh);window.addEventListener("pageshow",refresh);
-    return ()=>{active=false;channel?.close();window.removeEventListener("dawaghar-session",refresh);window.removeEventListener("focus",refresh);window.removeEventListener("pageshow",refresh);};
+    return ()=>{active=false;channel?.close();window.removeEventListener("storage",changedStorage);window.removeEventListener("dawaghar-session",refresh);window.removeEventListener("focus",refresh);window.removeEventListener("pageshow",refresh);};
   },[retryAccount]);
   const [modal,setModal]=useState<"photo"|null>(null);
   const search=useRef<HTMLInputElement>(null);
@@ -323,7 +328,7 @@ function Finder(){
     const confirmed=identity(p)&&!p.reference?.startsWith("rx:")&&!p.retired;
     savePlan([confirmed?{text:p.name,product:p,quantity:"1",whole:true}:{text:p.name}]);location.assign("/plan");
   }
-  const accountPending=<section className="finderPanel" role="status">{accountError?<>{t("Could not open your account.","खाता नहीं खुला।")} <button onClick={()=>setRetryAccount(n=>n+1)}>{t("Try again","फिर कोशिश करें")}</button></>:t("Opening your account…","खाता खुल रहा है…")}</section>;
+  const accountPending=<section className="finderPanel" role="status">{accountError?<>{pendingSignOut()?t("Sign-out is waiting for a connection.","साइन आउट के लिए कनेक्शन की प्रतीक्षा है।"):t("Could not open your account.","खाता नहीं खुला।")} <button onClick={()=>setRetryAccount(n=>n+1)}>{t("Try again","फिर कोशिश करें")}</button></>:pendingSignOut()?t("Signing out…","साइन आउट हो रहा है…"):t("Opening your account…","खाता खुल रहा है…")}</section>;
   return <><SiteNavigation path={home?"/":page} t={t} hi={hi} toggle={()=>setHi(!hi)} signedIn={!!accountName}/>
     <main className="finderMain" id="main-content">{!home?<>{page==="/guide"?<Knowledge t={t} initial={guideMedicine}/>:
       page==="/illness"?<Illness t={t}/>:page==="/records"?<Records t={t} initialMedicines={recordDraft}/>:

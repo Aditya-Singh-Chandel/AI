@@ -104,13 +104,14 @@ def routes(connect, read_photo_bytes, prepare_image):
         return db.execute("""SELECT c.* FROM citizen_sessions s JOIN citizens c ON c.id=s.citizen
             WHERE s.token=? AND s.expires>?""", (token_hash(cookie or ""), time.time())).fetchone()
 
-    def profile(db, row):
+    def profile(db, row, session_token):
         if row is None:
             return {"username": None, "demo": False, "medicines": []}
         items = db.execute("SELECT id,code,name,reference FROM saved_medicines WHERE citizen=? ORDER BY id DESC",
                            (row["id"],)).fetchall()
         return {"username": os.getenv("DAWAGHAR_DEMO_ID","judge") if row["demo"] else row["login"],
-                "demo": bool(row["demo"]), "medicines": [dict(item) | (reference_by_id(item["reference"]) or {} if item["reference"] else {}) for item in items]}
+                "session_scope": token_hash("signout/"+session_token), "demo": bool(row["demo"]),
+                "medicines": [dict(item) | (reference_by_id(item["reference"]) or {} if item["reference"] else {}) for item in items]}
 
     def begin_session(db, citizen, request, response):
         now = time.time()
@@ -123,13 +124,13 @@ def routes(connect, read_photo_bytes, prepare_image):
         response.set_cookie("dg_session", token, max_age=SESSION_LIFE, path="/citizen-api", httponly=True,
                             secure=request.url.scheme=="https" or os.getenv("DAWAGHAR_SECURE_COOKIE")=="1", samesite="lax")
         response.headers["Cache-Control"]="no-store"
-        return profile(db, user(db, token))
+        return profile(db, user(db, token), token)
 
     @router.get("/me")
     def me(response: Response, dg_session: str | None=Cookie(None)):
         response.headers["Cache-Control"]="no-store"
         with closing(connect()) as db:
-            return profile(db, user(db, dg_session))
+            return profile(db, user(db, dg_session), dg_session)
 
     @auth.post("/register", status_code=201)
     def register(body: Credentials, request: Request, response: Response):
@@ -165,10 +166,14 @@ def routes(connect, read_photo_bytes, prepare_image):
     router.include_router(auth)
 
     @router.post("/logout")
-    def logout(response: Response, dg_session: str | None=Cookie(None)):
+    def logout(response: Response, dg_session: str | None=Cookie(None), x_logout_scope:str|None=Header(None)):
+        if x_logout_scope is not None and (not dg_session or x_logout_scope!=token_hash("signout/"+dg_session)):
+            return {"ok":True}
         with closing(connect()) as db, db:
             db.execute("DELETE FROM citizen_sessions WHERE token=?", (token_hash(dg_session or ""),))
-        response.delete_cookie("dg_session", path="/citizen-api")
+        # A resumed logout may finish after a new login has issued a cookie in another tab.
+        if x_logout_scope is None:
+            response.delete_cookie("dg_session", path="/citizen-api")
         return {"ok": True}
 
     @router.post("/medicines")
@@ -189,7 +194,7 @@ def routes(connect, read_photo_bytes, prepare_image):
                 raise HTTPException(401, "Sign in")
             db.execute("INSERT INTO saved_medicines(citizen,identity,code,name,reference) VALUES(?,?,?,?,?) ON CONFLICT(citizen,identity) DO NOTHING",
                        (row["id"],body.code or body.reference or "text:"+name.casefold(),body.code,name,body.reference))
-            return profile(db,row)
+            return profile(db,row,dg_session)
 
     @router.delete("/medicines/{item}")
     def remove(item: int, dg_session: str | None=Cookie(None), x_record_account: str | None=Header(None)):
@@ -198,7 +203,7 @@ def routes(connect, read_photo_bytes, prepare_image):
             if not row or (x_record_account is not None and x_record_account != (os.getenv("DAWAGHAR_DEMO_ID", "judge") if row["demo"] else row["login"])):
                 raise HTTPException(401, "Sign in")
             db.execute("DELETE FROM saved_medicines WHERE id=? AND citizen=?", (item,row["id"]))
-            return profile(db,row)
+            return profile(db,row,dg_session)
 
     from catalogue import INVENTORY_FRESH_SECONDS, validate_price, area_shops, stock_rows, stock_replies
     from references import PINS
