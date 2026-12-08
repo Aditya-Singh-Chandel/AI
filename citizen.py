@@ -200,7 +200,7 @@ def routes(connect, read_photo_bytes, prepare_image):
             db.execute("DELETE FROM saved_medicines WHERE id=? AND citizen=?", (item,row["id"]))
             return profile(db,row)
 
-    from catalogue import validate_price, area_shops, stock_rows
+    from catalogue import validate_price, area_shops, stock_rows, stock_replies
     from references import PINS
 
     @router.post("/stock")
@@ -226,7 +226,7 @@ def routes(connect, read_photo_bytes, prepare_image):
     @router.get("/nearby")
     def nearby(pin: str=Query(pattern=r"^[1-9][0-9]{5}$"), code: str=Query(default="", max_length=8),
                reference: str=Query(default="",max_length=32), latitude: float | None=Query(None,ge=-90,le=90),
-               longitude: float | None=Query(None,ge=-180,le=180)):
+               longitude: float | None=Query(None,ge=-180,le=180), nearby_pins: bool=False):
         if (code and code not in PRODUCTS) or (reference and (code or not reference_by_id(reference))):
             raise HTTPException(422,"Unknown catalogue pack")
         if (latitude is None)!=(longitude is None):
@@ -234,9 +234,10 @@ def routes(connect, read_photo_bytes, prepare_image):
         origin = [latitude,longitude] if latitude is not None else PINS.get(pin,{}).get("point")
         with closing(connect()) as db:
             shops = area_shops(db,pin,origin)
-            if latitude is None:
+            if latitude is None and not nearby_pins:
                 shops = [s for s in shops if s["pin"]==pin]
             rows = stock_rows(db,shops,{code or reference})
+            replies = stock_replies(db,shops,{code or reference},time.time()) if code or reference else {}
         for shop in shops:
             row = rows.get((shop["id"],code or reference)) or {}
             packs = row.get("packs")
@@ -245,6 +246,10 @@ def routes(connect, read_photo_bytes, prepare_image):
             price = discounted_price(row["price"],shop["discount"]) if fresh and packs else None
             shop.update(observed=observed,price=price,packs=packs,above_published_mrp=bool(price and code in PACKS and price>PACKS[code]["mrp"]),
                         status=("available" if packs else "sold_out") if fresh else "unconfirmed")
+            reply = replies.get((shop["id"],code or reference,1,True))
+            if reply and reply["answered"] > (observed or 0):
+                shop.update(status="available" if reply["available"] else "declined", price=None, packs=None,
+                            above_published_mrp=False, observed=reply["answered"])
         return sorted(shops,key=lambda s:(s["status"]!="available",s["price"] or 0,s["km"] or 0,s["name"]))
     from patient_records import routes as patient_routes
     router.include_router(patient_routes(connect, user, PRODUCTS, read_photo_bytes, prepare_image))

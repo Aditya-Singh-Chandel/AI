@@ -487,21 +487,25 @@ final class StockScreen {
                 a.text(
                         reports,
                         t(
-                                "No partner report for this area.",
-                                "इस क्षेत्र के लिए दुकान की रिपोर्ट नहीं मिली।"),
+                                "Live stock is unknown here. Contact a listed centre below.",
+                                "यहाँ स्टॉक की ताज़ा जानकारी नहीं है। नीचे दिए केंद्र से संपर्क करें।"),
                         16,
                         false);
             for (JSONObject store : stores) {
                 JSONObject line = store.optJSONArray("lines").optJSONObject(i);
                 String status = line.optString("status");
-                String state =
-                        status.equals("confirmed")
-                                ? t("reported available", "उपलब्ध बताया गया")
-                                : status.equals("insufficient")
-                                        ? t("insufficient stock", "स्टॉक कम")
-                                        : status.equals("stale")
-                                                ? t("old report", "पुरानी रिपोर्ट")
-                                                : t("unconfirmed", "पुष्टि बाकी");
+                String state;
+                switch (status) {
+                    case "confirmed": state = t("reported available", "उपलब्ध बताया गया"); break;
+                    case "reported": state = t("pharmacist confirmed this quantity · ask for price",
+                            "फार्मासिस्ट ने मात्रा की पुष्टि की · कीमत पूछें"); break;
+                    case "declined": state = t("cannot supply this quantity", "यह मात्रा उपलब्ध नहीं है"); break;
+                    case "insufficient": state = line.optInt("reported_packs", -1) == 0
+                            ? t("reported sold out", "स्टॉक समाप्त बताया गया")
+                            : t("insufficient stock", "स्टॉक कम"); break;
+                    case "stale": state = t("old report", "पुरानी रिपोर्ट"); break;
+                    default: state = t("unconfirmed", "पुष्टि बाकी");
+                }
                 String desc =
                         store.optString("name")
                                 + " · "

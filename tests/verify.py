@@ -97,7 +97,7 @@ def run():
             score_handwriting(base, "local", "--save-crops", crops, *fetch_options)
             score_handwriting(base, "local-enhanced", "--enhance")
             env["DAWAGHAR_HANDWRITING_DIR"] = str(crops)
-            for suite in ("partner", "search-stock"):
+            for suite in ("partner", "search-stock", "ingredient-stock"):
                 invitation = subprocess.check_output([python, "invite_partner.py"], env=env, cwd=ROOT, text=True)
                 env["DAWAGHAR_TEST_INVITE"] = invitation.strip().split("#")[-1]
                 check("node", f"tests/browser/check-{suite}.mjs")

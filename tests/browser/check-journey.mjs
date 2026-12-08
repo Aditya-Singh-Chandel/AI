@@ -30,9 +30,15 @@ try {
 
   await page.getByRole("link",{name:"Health library"}).click();
   await page.getByLabel("Illness or symptom",{exact:true}).fill("बुखार");
+  assert.equal(await page.locator(".topic").count(),0);
+  await page.getByRole("button",{name:"Search",exact:true}).click();
+  await page.locator(".topic").first().waitFor();
   assert.equal(await page.locator(".topic").count(),2);
-  assert.match(await page.locator(".topic").first().getAttribute("href"),/^https:\/\/www.nhs.uk\//);
+  await page.locator(".topic").first().click();
+  assert.equal(await page.getByRole("link",{name:"Read the NHS patient guide"}).getAttribute("href"),"https://www.nhs.uk/symptoms/fever-in-adults/");
+  await page.getByRole("link",{name:"Back to illness search"}).click();
   await page.getByLabel("Illness or symptom",{exact:true}).fill("unlisted topic");
+  await page.getByLabel("Illness or symptom",{exact:true}).press("Enter");
   await page.getByText(/No matching topic/).waitFor();
 
   await page.getByRole("link",{name:"My cabinet"}).click();

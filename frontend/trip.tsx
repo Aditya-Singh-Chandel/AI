@@ -7,7 +7,7 @@ import { createRoot, type Root } from "react-dom/client";
 type Plan = { stops: number[]; allocation: number[]; total: number };
 type Evidence = {
   presentation: string; presentation_hi: string; units: number; packs: number; pack: number;
-  amount: number; age: number; status: "confirmed" | "stale" | "insufficient" | "unknown"; whole_packs?:boolean;
+  amount: number; age: number; status: "confirmed" | "reported" | "declined" | "stale" | "insufficient" | "unknown"; whole_packs?:boolean;
 };
 export type Quote = {
   source?:string;
@@ -33,6 +33,8 @@ function PharmacyEvidence({ quote, t }: {quote: Quote; t: Translator}) {
   const labels = {
     unknown: t("No current quantity","ताज़ा मात्रा अज्ञात"),
     confirmed: t("Quantity confirmed", "मात्रा पुष्ट"),
+    reported: t("Pharmacist confirmed quantity · ask for price","फार्मासिस्ट ने मात्रा की पुष्टि की · कीमत पूछें"),
+    declined: t("Cannot supply the requested quantity","माँगी गई मात्रा उपलब्ध नहीं है"),
     stale: t("Expired report", "पुरानी रिपोर्ट"),
     insufficient: t("Insufficient quantity", "मात्रा कम")
   };

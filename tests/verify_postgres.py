@@ -81,6 +81,16 @@ def main():
                 inbox=client.get("/partner-api/inbox",headers=partner).json()
                 client.post("/partner-api/inbox/"+str(inbox[0]["id"]),headers=partner,json={"available":True,"hold":True}).raise_for_status()
                 assert client.get("/citizen-api/ticket",headers={"X-Ticket":ticket.json()["ticket"]}).json()["state"]=="held"
+                lookup = {"pin":"226001","items":[{"key":"2060","units":1,"whole_packs":True}]}
+                label = client.get("/citizen-api/alternatives",params={"key":"2060","pin":"226001"}).json()
+                lower = next(r for r in label["related"] if r["product"]["code"]=="23")
+                assert lower["kind"]=="different_strength" and lower["offer"]["price"] in (550,600)
+                enquiry = client.post("/citizen-api/check",json={"shop":check["shop"],"key":"2060","units":1,"whole_packs":True})
+                enquiry.raise_for_status()
+                message = next(r for r in httpx.get(b+"/partner-api/inbox",headers=partner).json() if r["key"]=="2060")
+                httpx.post(b+"/partner-api/inbox/"+str(message["id"]),headers=partner,json={"available":True}).raise_for_status()
+                refreshed = client.post("/citizen-api/basket/refresh",json=lookup).json()
+                assert refreshed["stores"][0]["lines"][0]["status"]=="reported" and refreshed["frontier"]==[]
                 assert client.get("/api/v1/govt/shortages?district=Lucknow").json()["search_lines"]==1
                 room=client.post("/api/rooms").json()["room"]
                 assert client.post(f"/api/{room}/quote",json={"lines":[{"product":0,"units":1}]}).is_success

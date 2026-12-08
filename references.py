@@ -21,6 +21,8 @@ def read_data(name):
 CENTRES = read_data("up-centres.json")
 PINS = read_data("up-pins.json")
 PACKS = {r["code"]: r for r in read_data("pack-prices.json")}
+REVIEWED = {p["reference"]: {**p, "composition": group["composition"], "composition_source": group["source"]}
+            for group in read_data("reviewed-formulations.json") for p in group["products"]}
 DISTRICTS = sorted({r["district"] for r in CENTRES})
 INDEX = sqlite3.connect(":memory:", check_same_thread=False)
 with gzip.open(DATA / "medicine-index.db.gz", "rb") as snapshot:
@@ -35,8 +37,12 @@ def tokens(text):
 
 
 def record(row):
-    return dict(reference=row["ref"], name=row["name"], pack=row["pack"], maker=row["maker"],
+    item = dict(reference=row["ref"], name=row["name"], pack=row["pack"], maker=row["maker"],
                 composition=row["composition"], retired=bool(row["retired"]), code=None)
+    reviewed = REVIEWED.get(row["ref"])
+    if reviewed and all(item[k] == reviewed[k] for k in ("name", "maker", "pack")):
+        item.update(reviewed)
+    return item
 
 
 def reference_by_id(ref):
@@ -116,7 +122,11 @@ def search_names(query, limit):
     matches=find_rows(parts,limit,True)
     matches=[row for row in matches if supports(row)]
     if not matches:
-        matches=[row for row in find_rows(parts,limit*3) if supports(row)][:limit]
+        # The historic full-text index does not include subsequently reviewed label corrections.
+        updated = [reference_by_id(key) for key,entry in REVIEWED.items()
+                   if set(parts) <= set(tokens(entry["name"]+" "+entry["composition"]))]
+        listed = [*updated, *find_rows(parts,limit*3)]
+        matches=list({row["reference"]: row for row in listed if row and supports(row)}.values())[:limit]
     if not matches and not any(c.isdigit() for c in query):
         matches = find_rows(parts, limit, title_only=True, autocomplete=True)
     if matches:
@@ -189,7 +199,7 @@ def public_packs():
 
 @router.get("/references")
 def references(q: str=Query(min_length=1,max_length=240),limit: int=Query(default=8,ge=1,le=50)):
-    return cached("references-v2-"+AS_OF, f"{q.strip().casefold()}|{limit}", lambda: search_names(q,limit))
+    return cached("references-v3-"+AS_OF, f"{q.strip().casefold()}|{limit}", lambda: search_names(q,limit))
 
 
 @router.get("/directory/{pin}")

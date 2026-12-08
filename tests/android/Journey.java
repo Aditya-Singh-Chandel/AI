@@ -311,11 +311,13 @@ public final class Journey extends Instrumentation {
             field("Uttar Pradesh PIN code","226001");
             if(shell("dumpsys input_method").contains("mInputShown=true"))shell("input keyevent KEYCODE_BACK");
             click("Check centres and partner stock");
-            has(options.getString("stockLabel","No partner report for this area.").replace("%20"," "));
+            has(options.getString("stockLabel","Live stock is unknown here.").replace("%20"," "));
             if(options.containsKey("stockLabel")) {
                 seek(n->{String row=text(n.getText());return row.contains("QA Pharmacy East")&&row.contains("reported available")&&row.contains("₹5.00");});
                 seek(n->{String row=text(n.getText());return row.contains("QA Pharmacy West")&&row.contains("reported available")&&row.contains("₹6.00");});
-                seek(n->{String row=text(n.getText());return row.contains("QA Pharmacy East")&&row.contains("insufficient stock");});
+                seek(n->{String row=text(n.getText());return row.contains("QA Pharmacy East")&&row.contains("reported sold out");});
+                seek(n->{String row=text(n.getText());return row.contains("QA Pharmacy Replies")&&row.contains("pharmacist confirmed this quantity")&&!row.contains("₹");});
+                seek(n->{String row=text(n.getText());return row.contains("QA Pharmacy Replies")&&row.contains("cannot supply this quantity");});
                 seek(n->{String row=text(n.getText());return row.contains("QA Pharmacy West")&&row.contains("unconfirmed");});
                 seek(n->{String route=text(n.getText());return route.contains("₹11.00")&&route.contains("QA Pharmacy East")
                     &&route.contains("QA Pharmacy West")&&route.contains("km");});

@@ -125,6 +125,20 @@
 .inputOptions small,.inputOptions details {flex-basis:100%}
 .homeResources,.quickTasks,.topicGrid {display:grid;gap:14px}
 .homeResources {margin-top:18px}
+.compositionPanel {margin-block:1.25rem;border-block-start:1px solid var(--line);padding-block:1rem;overflow-wrap:anywhere}
+.compositionPanel h3,.visitQuestion {color:var(--deep)}
+.compositionPanel .saltLine,.libraryPage .visitQuestion {font-size:1.1rem;font-weight:600}
+.optionList {list-style:none;padding:0;display:grid;gap:.6rem}
+.optionList li,.optionNote {display:grid;gap:.3rem;padding:.7rem 1rem;border-inline-start:3px solid #aac4ae;background:#f5f8f3}
+.optionList button {justify-self:start}
+.optionNote p {margin:0}
+.librarySearch {display:flex;align-items:end;flex-wrap:wrap;gap:.65rem;max-width:44rem}
+.finderPanel .librarySearch label {margin:0;flex:1 1 13rem}
+.libraryPage .topicGrid {margin-block:.8rem}
+.libraryPage textarea {max-width:100%;width:100%}
+.libraryPage details small {display:block;margin-block:.4rem}
+.directorySources {display:flex;flex-wrap:wrap;align-items:center;gap:.35rem 1rem}
+.directorySources a {display:inline-flex;align-items:center;min-height:44px}
 .sampleInvite {display:flex;align-items:center;justify-content:space-between;gap:18px;background:#edf3e6;border:1px solid #d5e1c8;border-radius:12px;padding:20px 25px}
 .sampleInvite h2,.quickTasks strong {color:var(--deep);font-size:1.16rem;line-height:1.45;margin:0}
 .sampleInvite p {margin:.25rem 0 0;color:var(--muted)}

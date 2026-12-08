@@ -12,6 +12,12 @@ SQLite installations keep their data and current filenames. An operator can conf
 
 Verification covers both languages, narrow screens, invalid inputs, guest and signed-in paths, durable data, distinct live and sample results, and both database engines.
 
+A live lookup uses the PIN and nearby participating pharmacies. Each requested line distinguishes a fresh offer, a reported shortage, an old report and an area awaiting reports. When coverage is missing, the next step is a listed public counter with contact details. Example stock stays an explicit choice. A confirmed partner reply updates the citizen’s stock status.
+
+Choosing a brand opens the ingredients for that specific presentation. Reviewed corrections cite their source. Identical listed ingredients, strengths, units, form and release can be compared for price. The displayed match score counts agreement on those five fields. Related strengths and combinations show their differences for pharmacist or prescriber review and never fill an order for the original prescription. Comparing whole packs across brands requires the same known unit count. Local cheaper-price claims require comparable fresh prices, while published pack MRPs are marked with their source. A programme suggestion identifies a PMBI pack or a UP essential-drug row and distinguishes ingredient-only evidence from the exact presentation.
+
+Illness search starts with an empty result area. Search or Enter submits an English, Hindi or transliterated term, with a recovery path for an empty query or missing topic. Each result opens a bilingual topic in the app, links to a specific patient resource and offers a next action for an existing prescription. Changing the text waits for another submission. Saved links, Back and mobile navigation preserve the submitted search.
+
 ## Verification and compatibility
 
 The existing search, case filtering, authentication, stock, basket arithmetic and saved-record assertions remain release checks. The navigation checks now open the medicine list as a page, sign in on the records screen, expand the optional pack-cost estimate and use the pharmacy comparison action. The previous checks opened a saved-list dialog and a second browser tab for sign-in. The clean-install fixture includes the new storage module. The Windows verifier closes the server process tree so the venv launcher can release its temporary log.

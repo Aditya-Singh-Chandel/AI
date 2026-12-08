@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { Planner } from "./planner";
+import { AskShop,Planner } from "./planner";
 import {Account, SavedMedicines, type Profile} from "./account";
 import {Refills} from "./refills";
 import {Illness} from "./illness";
@@ -8,13 +8,13 @@ import {SiteNavigation, SiteFooter, Steps} from "./navigation";
 import { Records } from "./records";
 import { Knowledge } from "./knowledge";
 import { Programmes,DirectoryPage } from "./programmes";
-import { Alternatives,ShareCrop,Schedule } from "./reading";
+import { ShareCrop,Schedule } from "./reading";
+import {MedicineOptions} from "./medicine-options";
 import { Voice,Speak } from "./voice";
-import { identity,medicineKey,post,readPlan,savePlan,splitSearch,stripDirections,visitKey,visitMedicines } from "./common";
+import { identity,medicineKey,post,readPlan,savePlan,splitSearch,stripDirections,visitKey,visitMedicines,type Product } from "./common";
 import { KendraDirectory } from "./directory";
 import { normalizePackText, packMatcher, packWords } from "./pack-search";
 
-type Product = {code: string | null; name: string; pack?: string; reference?:string; maker?:string; composition?:string; mrp?:number; retired?:boolean};
 type References = {matches:Product[]; similar:Product[]; name_only:Product[]};
 const emptyReferences:References={matches:[],similar:[],name_only:[]};
 function prescriptionLines(text:string){
@@ -25,7 +25,7 @@ function searchableLine(s:string){
   return s.replace(/^\s*(?:[-*•]|\d+[.)]\s+)\s*/,"").replace(/^(?:g|tab|cap|inj)\.\s*/i,"")
     .replace(/\s+qty\.?\s*[:=]?\s*\d+\s*$/i,"").trim();
 }
-type Shop = {above_published_mrp?:boolean;km?:number|null;name: string; address: string; phone: string | null; sample?: boolean; price: number | null; observed: number | null; status: "available" | "sold_out" | "unconfirmed"};
+type Shop = {id:number;pin:string;above_published_mrp?:boolean;km?:number|null;name: string; address: string; phone: string | null; sample?: boolean; price: number | null; observed: number | null; status: "available" | "sold_out" | "declined" | "unconfirmed"};
 type T = (en: string, hi: string) => string;
 
 function lookupQuery(line:string) {
@@ -123,22 +123,24 @@ function PhotoSearch({t,close,use,onVerified}:{t:T;close:()=>void;use:(lines:str
   </Modal>;
 }
 
-function Availability({product,t,lines}:{product:Product;t:T;lines:string[]}){
+function Availability({product,t,lines,choose}:{product:Product;t:T;lines:string[];choose?:(p:Product)=>void}){
   const [origin,setOrigin]=useState<{latitude:string;longitude:string}|null>(null),[locationMessage,setLocationMessage]=useState("");
   const [pin,setPin]=useState(""), [checkedPin,setCheckedPin]=useState(""), [shops,setShops]=useState<Shop[]|null>(null);
   const [busy,setBusy]=useState(false), [failed,setFailed]=useState(false);
   const version=useRef(0);
-  async function check(e: FormEvent){
-    e.preventDefault();const seq=++version.current;setCheckedPin(pin);setBusy(true);setFailed(false);setShops(null);
-    try {const list=await api<Shop[]>("/citizen-api/nearby?"+new URLSearchParams({pin,code:product.code??"",reference:product.reference??"",...origin}));if(version.current===seq)setShops(list);}
+  async function check(e?: FormEvent){
+    e?.preventDefault();const seq=++version.current;setCheckedPin(pin);setBusy(true);setFailed(false);if(e)setShops(null);
+    try {const list=await api<Shop[]>("/citizen-api/nearby?"+new URLSearchParams({pin,nearby_pins:"true",code:product.code??"",reference:product.reference??"",...origin}));if(version.current===seq)setShops(list);}
     catch{if(version.current===seq)setFailed(true);}finally{if(version.current===seq)setBusy(false);}
   }
-  return <><div className="availability"><form onSubmit={check}><label>{t("Where do you need it?","दवा कहाँ चाहिए?")}<input aria-label={t("Area PIN code","क्षेत्र का पिन कोड")} placeholder={t("6-digit PIN code","6 अंकों का पिन कोड")} required pattern="[1-9][0-9]{5}" maxLength={6} inputMode="numeric" value={pin} onChange={e=>{version.current++;setPin(e.target.value);setCheckedPin("");setShops(null);setBusy(false);setFailed(false);}}/></label><button className="solid" disabled={busy}>{t("Check pharmacies","दुकानें देखें")}</button></form>
+  const comparable=Boolean(identity(product))&&!product.retired&&!product.reference?.startsWith("rx:");
+  return <>{comparable&&<MedicineOptions p={product} t={t} pin={checkedPin} choose={choose}/>}<div className="availability"><form onSubmit={check}><label>{t("Where do you need it?","दवा कहाँ चाहिए?")}<input aria-label={t("Area PIN code","क्षेत्र का पिन कोड")} placeholder={t("6-digit PIN code","6 अंकों का पिन कोड")} required pattern="[1-9][0-9]{5}" maxLength={6} inputMode="numeric" value={pin} onChange={e=>{version.current++;setPin(e.target.value);setOrigin(null);setLocationMessage("");setCheckedPin("");setShops(null);setBusy(false);setFailed(false);}}/></label><button className="solid" disabled={busy}>{busy?t("Checking pharmacies…","दुकानें जाँच रहे हैं…"):t("Check pharmacies","दुकानें देखें")}</button></form>
     <div aria-live="polite">{failed&&<p>{t("Could not check stock. Please try again.","स्टॉक की जाँच नहीं हुई। फिर प्रयास करें।")}</p>}
-    {shops && (shops.length ? shops.map(s=><article key={s.phone+s.address}><strong>{s.name}</strong><p>{s.address}{s.km!=null&&" · "+s.km+" km"}{s.sample && " · "+t("Sample pharmacy","काल्पनिक दुकान")}</p>
-      <p>{s.status==="available"?t("Reported available","उपलब्ध बताया गया")+" · ₹"+((s.price??0)/100).toLocaleString("en-IN")+t(" per pack"," प्रति पैक"):s.status==="sold_out"?t("Reported sold out","स्टॉक समाप्त बताया गया"):t("Call to confirm stock and price","स्टॉक और कीमत की पुष्टि के लिए फ़ोन करें")}</p>
+    {shops && (shops.length ? shops.map(s=><article key={s.id}><strong>{s.name}</strong><p>{s.address} · {s.pin}{s.km!=null&&" · "+s.km+" km"}{s.sample && " · "+t("Sample pharmacy","काल्पनिक दुकान")}</p>
+      <p>{s.status==="available"?t("Reported available","उपलब्ध बताया गया")+(s.price==null?" · "+t("ask for price","कीमत पूछें"):" · ₹"+(s.price/100).toLocaleString("en-IN")+t(" per pack"," प्रति पैक")):s.status==="sold_out"?t("Reported sold out","स्टॉक समाप्त बताया गया"):s.status==="declined"?t("Pharmacy cannot supply this pack","दुकान यह पैक नहीं दे सकती"):t("Call to confirm stock and price","स्टॉक और कीमत की पुष्टि के लिए फ़ोन करें")}</p>
       {s.above_published_mrp&&<p>{t("Reported price exceeds the published PMBI MRP. Check the printed pack.","बताई कीमत प्रकाशित पीएमबीआई एमआरपी से अधिक है। पैक पर छपी कीमत जाँचें।")}</p>}
-      {s.observed && <small>{t("Shop report","दुकान की रिपोर्ट")} · {new Date(s.observed*1000).toLocaleString()}</small>} {s.phone && <a href={"tel:"+s.phone}>{t("Call","फ़ोन करें")}</a>}</article>):
+      {s.observed && <small>{t("Shop report","दुकान की रिपोर्ट")} · {new Date(s.observed*1000).toLocaleString()}</small>} {s.phone && <a href={"tel:"+s.phone}>{t("Call","फ़ोन करें")}</a>}
+      {comparable&&<AskShop shop={s} line={{key:identity(product),status:s.status==="available"?"confirmed":s.status}} units={1} whole={true} t={t} onAnswered={()=>void check()}/>}</article>):
       <p>{t("No current partner stock report for this PIN.","इस पिन में सहभागी दुकान से स्टॉक की ताज़ा रिपोर्ट नहीं मिली।")}</p>)}
       {shops&&!shops.some(s=>s.status==="available")&&identity(product)&&!product.reference?.startsWith("rx:")&&!product.retired&&
         <button onClick={()=>{savePlan([{text:product.name,product,quantity:"1",whole:true}]);location.assign("/plan?source=sample&pin="+checkedPin);}}>
@@ -346,18 +348,17 @@ function Finder(){
     {selected ? <section className="finderPanel" aria-label={t("Selected medicine","चुनी दवा")}><button className="textBtn" onClick={()=>{setSelected(null);search.current?.focus();}}>{t("← Back to search","← खोज पर वापस जाएँ")}</button>
       <h2>{selected.name}</h2><p>{selected.code?t("Jan Aushadhi catalogue","जन औषधि सूची")+" · #"+selected.code+(selected.pack?" · "+selected.pack:""):selected.reference?(selected.reference.startsWith("in:")?t("India brand index · 2022","भारत ब्रांड सूची · 2022"):t("US RxTerms","अमेरिकी RxTerms")):t("Name entered by you. Verify the exact pack with a pharmacist.","आपका दर्ज किया नाम। सही पैक की पुष्टि फार्मासिस्ट से करें।")}</p>
       {matchNote&&<p className="emptyNotice">{matchNote==="strength"?t("Only the name matched. Ask the pharmacist to verify the strength and form against your original.","केवल नाम मिला है। मूल पर्चे से शक्ति और रूप की पुष्टि फार्मासिस्ट से कराएँ।"):t("This listing has a similar spelling. Verify the name on your original before purchase.","इसकी वर्तनी मिलती-जुलती है। खरीदने से पहले मूल पर नाम जाँचें।")}</p>}
-      {selected.mrp!==undefined&&<p><strong>₹{(selected.mrp/100).toLocaleString("en-IN")} / {selected.pack}</strong> · <a href="https://janaushadhi.gov.in/product-portfolio/product-mrp-list" target="_blank" rel="noreferrer">{t("Published PMBI MRP","पीएमबीआई प्रकाशित एमआरपी")}</a> · 08 Dec 2026</p>}
+      {selected.mrp!==undefined&&<p><strong>₹{(selected.mrp/100).toLocaleString("en-IN")} / {selected.pack}</strong> · <a href="https://www.pmbi.co.in/ProductList.aspx" target="_blank" rel="noreferrer">{t("Published PMBI MRP","पीएमबीआई प्रकाशित एमआरपी")}</a> · 08 Dec 2026</p>}
       {selected.reference&&<><p>{[selected.composition,selected.pack,selected.maker].filter(Boolean).join(" · ")}</p>
         {selected.retired&&<p>{t("Marked discontinued in the source listing.","स्रोत की सूची में बंद बताया गया है।")}</p>}
-        <a href={selected.reference.startsWith("in:")?"https://www.kaggle.com/datasets/shudhanshusingh/az-medicine-dataset-of-india":"https://mor.nlm.nih.gov/RxNav/search?searchBy=RXCUI&searchTerm="+selected.reference.slice(3)} target="_blank" rel="noreferrer">{t("View source","स्रोत देखें")} ↗</a></>}
+        <a href={selected.composition_source||(selected.reference.startsWith("in:")?"https://www.kaggle.com/datasets/shudhanshusingh/az-medicine-dataset-of-india":"https://mor.nlm.nih.gov/RxNav/search?searchBy=RXCUI&searchTerm="+selected.reference.slice(3))} target="_blank" rel="noreferrer">{t("View source","स्रोत देखें")} ↗</a></>}
       {activeLine>=0&&<p>{t("Prescription line","पर्चे की पंक्ति")} · {rxLines[activeLine]}</p>}
       {identity(selected)&&!selected.retired&&!selected.reference?.startsWith("rx:")&&<div className="nextAction"><button className="solid" onClick={()=>plan(selected)}>{t("Find pharmacies for this medicine","इस दवा के लिए दुकानें खोजें")} →</button><small>{t("Next, choose your quantity and PIN.","आगे अपनी मात्रा और पिन चुनें।")}</small></div>}
       <button onClick={()=>{setGuideMedicine(selected.code||selected.reference||selected.name);openSection("/guide");}}>{t("Look up uses and ingredient differences","उपयोग और घटकों का अंतर देखें")}</button>
       <button disabled={!!saved} onClick={()=>saveSelected(selected)}>{saved?t("Saved to my medicines","मेरी सूची में सहेजा गया"):t("Save to my medicines","मेरी सूची में सहेजें")}</button>
       {saveMessage&&<p role="status">{saveMessage}</p>}
-      {identity(selected)&&!selected.retired&&!selected.reference?.startsWith("rx:")&&<Alternatives key={medicineKey(selected)} p={selected} t={t}/>}
       <Speak text={selected.name+" "+(selected.composition||"")} t={t}/>
-      <Availability key={medicineKey(selected)} product={selected} t={t} lines={askLines}/></section>:
+      <Availability key={medicineKey(selected)} product={selected} t={t} lines={askLines} choose={choose}/></section>:
     query.trim() && <section className="finderPanel"><h2 ref={resultsHeading} tabIndex={-1}>{t("Search results","खोज परिणाम")}</h2>
       {!products.length&&!loadError?<p>{t("Loading catalogue…","सूची लोड हो रही है…")}</p>:<>
       {!lookupReady&&normalized&&<p role="status">{t("Searching medicine names…","दवाओं के नाम खोज रहे हैं…")}</p>}

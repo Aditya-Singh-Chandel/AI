@@ -1,24 +1,11 @@
 import {useEffect,useState} from "react";
-import {identity,json,money,post,savePlan,type Product,type T} from "./common";
+import {identity,json,post,type Product,type T} from "./common";
 import {Pick,TicketStatus} from "./planner";
 export function Schedule({lines,t}:{lines:string[];t:T}){
   const legend:Record<string,[string,string]>={OD:["Can mean once daily or right eye. Ask which was intended.","दिन में एक बार या दायीं आँख हो सकता है। अर्थ की पुष्टि करें।"],BD:["Twice a day","दिन में दो बार"],TDS:["Three times a day","दिन में तीन बार"],HS:["May mean bedtime or half-strength. Confirm.","सोते समय या आधी शक्ति हो सकती है। पुष्टि करें।"],SOS:["If needed. Ask when this applies.","ज़रूरत पड़ने पर। कब लेना है, पूछें।"],AC:["Before a meal","भोजन से पहले"],PC:["After a meal","भोजन के बाद"],SR:["Sustained release. Ask before breaking, crushing or chewing.","धीमे असर वाली दवा। तोड़ने, पीसने या चबाने से पहले पूछें।"]};
   const keys=Array.from(new Set(lines.join(" ").toUpperCase().match(/\b(?:OD|BD|TDS|HS|SOS|AC|PC|SR)\b/g)||[]));
   if(!keys.length)return null;
   return <details><summary>{t("Read the printed abbreviations","लिखे संक्षेपों के अर्थ देखें")}</summary>{keys.map(k=><p key={k}><b>{k}</b> · {t(...legend[k])}</p>)}<small>{t("Confirm the meaning on your own prescription with the pharmacist.","अपने पर्चे पर लिखे अर्थ की फार्मासिस्ट से पुष्टि करें।")}</small></details>;
-}
-export function Alternatives({p,t}:{p:Product;t:T}){
-  const [open,setOpen]=useState(false),[pin,setPin]=useState(""),[area,setArea]=useState(""),[result,setResult]=useState<{packs:Product[];brands:Product[];cheaper_brands:Product[];pharmacist_review:boolean}|null>(null),[error,setError]=useState(false);
-  const key=identity(p);
-  useEffect(()=>{setResult(null);setError(false);if(!open||!key)return;const ctrl=new AbortController();json<NonNullable<typeof result>>("/citizen-api/alternatives?"+new URLSearchParams({key,pin:area}),{signal:ctrl.signal}).then(r=>{if(!ctrl.signal.aborted)setResult(r);}).catch(()=>{if(!ctrl.signal.aborted)setError(true);});return()=>ctrl.abort();},[open,key,area]);
-  const nti=/thyroxine|thyroxin|digoxin|warfarin|phenytoin|carbamazepine|insulin/i.test(p.name+" "+p.composition);
-  return <>{nti&&<p className="emptyNotice">{t("Pharmacist review required before any brand or formulation change.","ब्रांड या रूप बदलने से पहले फार्मासिस्ट की जाँच आवश्यक है।")}</p>}<details onToggle={e=>setOpen(e.currentTarget.open)}><summary>{t("Compare generic and brand options","जेनेरिक और ब्रांड विकल्प देखें")}</summary>
-    {!result?<p>{error?t("Comparison unavailable.","तुलना उपलब्ध नहीं है।"):t("Checking ingredients and release…","घटक और रिलीज़ की जाँच…")}</p>:<>
-      {result.packs.length?result.packs.map(x=><p key={x.code}>{x.name} · {x.pack} · {money(x.mrp!)} PMBI</p>):<p>{t("No exact Jan Aushadhi match verified.","जन औषधि का सटीक मिलान सत्यापित नहीं हुआ।")}</p>}
-      <p>{t("Have the pharmacist verify the pack and prescription before switching.","बदलने से पहले फार्मासिस्ट से पैक और पर्चा जँचवाएँ।")}</p>
-      <form onSubmit={e=>{e.preventDefault();setArea(pin);}}><label>{t("Check lower-priced brands by PIN","कम कीमत वाले ब्रांड पिन से जाँचें")}<input required pattern="[1-9][0-9]{5}" inputMode="numeric" maxLength={6} value={pin} onChange={e=>setPin(e.target.value)}/></label><button>{t("Check prices","कीमतें जाँचें")}</button></form>
-      {area&&(result.cheaper_brands.length?result.cheaper_brands.map(x=><p key={x.reference}>{x.name} · {x.pack}</p>):<p>{t("No lower unit price verified from current partner reports.","ताज़ा दुकान रिपोर्ट से कम प्रति-इकाई कीमत की पुष्टि नहीं हुई।")}</p>)}
-      {!!result.brands.length&&<details><summary>{t("Other matching Indian listings","अन्य समान भारतीय प्रविष्टियाँ")}</summary>{result.brands.map(x=><p key={x.reference}>{x.name} · {x.pack} · {x.maker}</p>)}</details>}</>}</details></>;
 }
 export function ShareCrop({file,top,bottom,t,use}:{file:File;top:number;bottom:number;t:T;use:(p:Product)=>void}){
   const [pin,setPin]=useState(""),[shops,setShops]=useState<{id:number;name:string}[]>([]),[shop,setShop]=useState(""),[message,setMessage]=useState(""),[ticket,setTicket]=useState(""),[busy,setBusy]=useState(false);

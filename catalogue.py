@@ -12,7 +12,8 @@ from fastapi import APIRouter, Header, HTTPException, Query, Request
 from pydantic import BaseModel, Field, model_validator
 
 from partners import discounted_price
-from presentations import alternatives, pack_size, product, signature, strict_brand_peers
+from presentations import (alternatives, composition_match, fields, pack_size, product, related_packs,
+                           scheme_matches, signature, strict_brand_peers)
 from references import AS_OF, CENTRES, DISTRICTS, PACKS, PINS, distance
 from infrastructure import cached
 
@@ -156,10 +157,37 @@ def stock_rows(db, shops, keys):
     return rows
 
 
-def evidence(item, key, p, shop, row, now):
+def active_brand_stock(db, shops):
+    if not shops:
+        return []
+    ids = [s["id"] for s in shops]
+    marks = ",".join("?" for _ in ids)
+    rows = db.execute(f"""SELECT DISTINCT code FROM catalogue_stock WHERE shop IN ({marks})
+                         AND code LIKE 'in:%' AND packs>0 AND observed>?""", (*ids, time.time()-43200))
+    return [p for row in rows if (p := product(row["code"])) and not p.get("retired")]
+
+
+def stock_replies(db, shops, keys, now):
+    if not shops or not keys:
+        return {}
+    ids = [s["id"] for s in shops]
+    places = ",".join("?" for _ in ids)
+    codes = ",".join("?" for _ in keys)
+    rows = db.execute(f"""SELECT r.shop,r.key,q.units,q.whole_packs,r.available,r.answered
+        FROM partner_stock_reports r JOIN partner_requests q ON q.id=r.request_id
+        WHERE r.shop IN ({places}) AND r.key IN ({codes}) AND q.expires>? AND r.answered>?
+        ORDER BY r.answered,r.request_id""", (*ids,*keys,now,now-7200))
+    return {(r["shop"],r["key"],r["units"],bool(r["whole_packs"])): dict(r) for r in rows}
+
+
+def evidence(item, key, p, shop, row, now, reply=None):
     name = p["name"]
     result = {"key":key,"presentation":name,"presentation_hi":name,"units":item.units,"status":"unknown",
-              "observed":None,"amount":None,"age":None,"packs":None,"pack":None,"price":None,"whole_packs":item.whole_packs}
+              "observed":None,"amount":None,"age":None,"packs":None,"pack":None,"price":None,"whole_packs":item.whole_packs,
+              "reported_packs":None}
+    if reply and (not row or reply["answered"] > row["observed"]):
+        return {**result, "status":"reported" if reply["available"] else "declined",
+                "observed":reply["answered"], "age":int(now-reply["answered"])}
     if not row:
         return result
     size = row["pack"] or pack_size(p)
@@ -174,7 +202,7 @@ def evidence(item, key, p, shop, row, now):
         status = "insufficient"
     else:
         status = "confirmed"
-    result.update(status=status,observed=row["observed"],age=age,packs=needed,pack=size,
+    result.update(status=status,observed=row["observed"],age=age,packs=needed,pack=size,reported_packs=row["packs"],
                   amount=price*needed if status=="confirmed" else None,price=price)
     return result
 
@@ -218,18 +246,28 @@ def quote(db, body, log=True, *, sample=False):
     origin = [body.latitude,body.longitude] if body.latitude is not None else PINS.get(body.pin,{}).get("point")
     choices = []
     products = {}
+    stores = [] if sample else area_shops(db,body.pin,origin)
+    local_brands = defaultdict(list)
+    if body.substitutes and not sample:
+        for brand in active_brand_stock(db, stores):
+            if (sig := signature(brand)):
+                local_brands[sig].append(brand)
     for item in body.items:
         p = product(item.key)
         if not p or p.get("retired"):
             raise HTTPException(422, "Unknown or discontinued product "+item.key)
         products[item.key] = p
         keys = [item.key]
-        if body.substitutes and not item.whole_packs:
+        if body.substitutes:
             alt = alternatives(item.key)
             if not alt["pharmacist_review"]:
-                for other in alt["packs"]:
-                    products[other["code"]] = other
-                    keys.append(other["code"])
+                for other in [*alt["packs"], *local_brands.get(signature(p), ())]:
+                    candidate = other.get("reference") or other["code"]
+                    if candidate in keys or (item.whole_packs and
+                            (not pack_size(p) or pack_size(p) != pack_size(other))):
+                        continue
+                    products[candidate] = other
+                    keys.append(candidate)
         choices.append(keys)
     # A substitute shared by two requested lines needs a pharmacist's allocation of that stock.
     usage = Counter(k for keys in choices for k in keys)
@@ -237,15 +275,18 @@ def quote(db, body, log=True, *, sample=False):
     if sample:
         from sample_pharmacies import sample_inventory
         stores, stock = sample_inventory(body.pin, origin, products, now)
+        replies = {}
     else:
-        stores = area_shops(db,body.pin,origin)
         stock = stock_rows(db,stores,products)
+        replies = stock_replies(db,stores,products,now)
     for shop in stores:
         lines = []
         for item,keys in zip(body.items,choices):
-            offers = [evidence(item,key,products[key],shop,stock.get((shop["id"],key)),now) for key in keys]
+            offers = [evidence(item,key,products[key],shop,stock.get((shop["id"],key)),now,
+                               replies.get((shop["id"],key,item.units,item.whole_packs))) for key in keys]
             confirmed = [o for o in offers if o["status"]=="confirmed"]
-            lines.append(min(confirmed,key=lambda o:o["amount"]) if confirmed else offers[0])
+            lines.append(min(confirmed,key=lambda o:o["amount"]) if confirmed else
+                         next((o for o in offers if o["status"]=="reported"),offers[0]))
         shop.update(lines=lines,complete=all(x["status"]=="confirmed" for x in lines))
     plans = frontier(stores,body.items)
     district = district_for(body.pin)
@@ -253,7 +294,7 @@ def quote(db, body, log=True, *, sample=False):
         hour = int(now//3600)
         db.executemany("""INSERT INTO district_searches VALUES(?,?,?,?,1) ON CONFLICT(district,hour,key,missing)
                           DO UPDATE SET count=district_searches.count+1""",[(district,hour,item.key,int(not any(
-                   s["lines"][i]["status"]=="confirmed" for s in stores))) for i,item in enumerate(body.items)])
+                   s["lines"][i]["status"] in ("confirmed","reported") for s in stores))) for i,item in enumerate(body.items)])
         db.execute("DELETE FROM district_searches WHERE hour<?",(hour-168,))
     return {"source":"sample" if sample else "partners","quoted_at":now,"origin":origin,"stores":stores,"frontier":plans,
             "optimizer_limit":8,"items":[{"key":i.key,"name":products[i.key]["name"]} for i in body.items]}
@@ -268,6 +309,11 @@ def routes(connect):
     def basket(body: BasketRequest):
         with closing(connect()) as db, db:
             return quote(db,body)
+
+    @router.post("/basket/refresh")
+    def refresh_basket(body: BasketRequest):
+        with closing(connect()) as db:
+            return quote(db,body,log=False)
 
     @router.post("/sample-basket")
     def sample_basket(body: BasketRequest):
@@ -294,31 +340,51 @@ def routes(connect):
         if not p:
             raise HTTPException(404,"Unknown catalogue identifier")
         alt = alternatives(key)
-        peers = cached("peers-"+AS_OF,key,lambda:strict_brand_peers(key))
-        cheaper = []
-        if pin and signature(p) and pack_size(p):
+        sig = signature(p)
+        peers = cached("peers-v3-"+AS_OF,key,lambda:strict_brand_peers(key))
+        offers = {}
+        related = {r["product"]["code"]: r for r in related_packs(key)}
+        if pin and sig:
             with closing(connect()) as db:
                 shops = area_shops(db,pin,PINS.get(pin,{}).get("point"))
-                by_shop = {s["id"]:s for s in shops}
                 active = []
-                if shops:
-                    marks = ",".join("?" for _ in shops)
-                    for row in db.execute(f"SELECT DISTINCT code FROM catalogue_stock WHERE shop IN ({marks}) AND code LIKE 'in:%' AND packs>0 AND observed>?",(*by_shop,time.time()-43200)):
-                        candidate=product(row["code"])
-                        if row["code"]!=key and candidate and signature(candidate)==signature(p):
-                            active.append(candidate)
-                observed = stock_rows(db,shops,{key,*(r["reference"] for r in active)})
-                unit_prices = {}
+                for brand in active_brand_stock(db,shops):
+                    match = composition_match(sig, signature(brand))
+                    if not match:
+                        continue
+                    if match["kind"] == "exact":
+                        active.append(brand)
+                    else:
+                        related[brand["reference"]] = {"product":brand, **match}
+                entries = {r.get("reference") or r["code"]: r for r in [p,*alt["packs"],*active]}
+                entries.update({k:r["product"] for k,r in related.items()})
+                observed = stock_rows(db,shops,entries)
+                now = time.time()
+                replies = stock_replies(db,shops,entries,now)
                 for shop in shops:
-                    for k,entry in [(key,p),*((r["reference"],r) for r in active)]:
-                        if not pack_size(entry):
-                            continue
-                        offer = evidence(Item(key=k,units=1),k,entry,shop,observed.get((shop["id"],k)),time.time())
-                        if offer["status"]=="confirmed":
-                            unit = Decimal(offer["price"])/offer["pack"]
-                            if k not in unit_prices or unit < unit_prices[k]:
-                                unit_prices[k]=unit
-                if key in unit_prices:
-                    cheaper = [r for r in active if unit_prices.get(r["reference"],Decimal("Infinity"))<unit_prices[key]]
-        return {**alt,"brands":peers,"cheaper_brands":cheaper,"as_of":AS_OF}
+                    for k,entry in entries.items():
+                        offer = evidence(Item(key=k,units=1,whole_packs=True),k,entry,shop,observed.get((shop["id"],k)),now,
+                                         replies.get((shop["id"],k,1,True)))
+                        if offer["status"]=="confirmed" and offer["pack"]:
+                            prev = offers.get(k)
+                            if prev is None or offer["price"]*prev["units"] < prev["price"]*offer["pack"]:
+                                offers[k] = {"product":entry,"price":offer["price"],"units":offer["pack"],
+                                             "shop":shop["name"],"pin":shop["pin"],"phone":shop["phone"],"observed":offer["observed"]}
+        base = offers.get(key)
+        local = sorted((o for k,o in offers.items() if k not in related), key=lambda o:Decimal(o["price"])/o["units"])
+        for offer in local:
+            offer["cheaper"] = bool(base and offer["price"]*base["units"] < base["price"]*offer["units"])
+        related_groups = defaultdict(list)
+        for k,row in related.items():
+            related_groups[row["kind"]].append({**row,"offer":offers.get(k)})
+        suggestions = []
+        for kind in ("salt_label","different_strength","strength_and_salt_label","partial"):
+            ranked = sorted(related_groups[kind], key=lambda r:not bool(r["offer"]))
+            suggestions.extend(ranked[:6])
+        return {**alt,"brands":peers,"cheaper_brands":[o["product"] for o in local if o["cheaper"] and o["product"].get("reference")],
+                "as_of":AS_OF,"components":fields(sig),"form":sig[1] if sig else None,
+                "release":list(sig[2]) if sig else None, "composition":p.get("composition") or p["name"],
+                "composition_source":p.get("composition_source"),"reference_mrp":p.get("reference_mrp"),"price_source":p.get("price_source"),
+                "reference_units":pack_size(p), "exact_match":composition_match(sig,sig),"related":suggestions,"edl":scheme_matches(sig,p),
+                "local_offers":local}
     return router

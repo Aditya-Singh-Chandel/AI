@@ -15,7 +15,12 @@ try {
   assert.ok(catalogue.products.some(product => product.code === "23"));
   await page.goto(base+"/illness");
   await page.getByLabel("Illness or symptom",{exact:true}).fill("fever");
-  assert.equal(await page.locator(".topic").count(),2);
+  assert.equal(await page.locator(".topic").count(),0);
+  await page.getByRole("button",{name:"Search",exact:true}).click();
+  await page.locator(".topic").first().waitFor();
+  assert.deepEqual(await page.locator(".topic strong").allTextContents(),["Fever in adults","Fever in children","Dengue","Typhoid fever"]);
+  await page.locator(".topic").first().click();
+  await page.getByRole("heading",{name:"Fever in adults"}).waitFor();
   const cached = await page.evaluate(async () => {
     const entries = await Promise.all((await caches.keys()).map(async key => (await caches.open(key)).keys()));
     return entries.flat().map(request => new URL(request.url).pathname);

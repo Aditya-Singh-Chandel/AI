@@ -1,4 +1,4 @@
-export type Product = {code:string|null;name:string;pack?:string;units_per_pack?:number|null;reference?:string;maker?:string;composition?:string;mrp?:number;retired?:boolean};
+export type Product = {code:string|null;name:string;pack?:string;units_per_pack?:number|null;reference?:string;maker?:string;composition?:string;composition_source?:string;mrp?:number;retired?:boolean};
 export type T = (en:string,hi:string)=>string;
 export type DraftLine = {text:string;product?:Product;quantity?:string;whole?:boolean};
 export const identity = (p:Product)=>p.reference||p.code||"";

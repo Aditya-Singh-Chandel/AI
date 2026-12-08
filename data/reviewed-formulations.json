@@ -1,0 +1,11 @@
+[
+  {
+    "composition": "Paracetamol (500mg) + Phenylephrine Hydrochloride (10mg) + Chlorpheniramine Maleate (2mg)",
+    "source": "https://nppa.gov.in/storage/uploads/tender/597108c46b8f5f654e78e599459796f1.pdf",
+    "products": [
+      {"reference":"in:199522","name":"Solvin Cold Tablet","pack":"strip of 10 tablets","maker":"Ipca Laboratories Ltd","reference_mrp":7450,"price_source":"https://www.1mg.com/en/drugs/solvin-cold-tablet-66591","price_as_of":"2026-12-08"},
+      {"reference":"in:199518","name":"Sinarest New Tablet","pack":"strip of 15 tablets","maker":"Centaur Pharmaceuticals Pvt Ltd"},
+      {"reference":"in:84037","name":"Febrex Plus Tablet","pack":"strip of 15 tablets","maker":"Indoco Remedies Ltd"}
+    ]
+  }
+]

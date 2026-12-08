@@ -4,9 +4,9 @@ import {json,type T} from "./common";
 
 type Drug={row:number;name:string;form:string;strength:string};
 const workbook="https://nhm.up.gov.in/NUHM/Assets/site-files/gogl/uphc-uchc/EDL%20LIST%20.xlsx";
-export function Programmes({t,initial=""}:{t:T;initial?:string}){
+export function Programmes({t,initial=new URLSearchParams(location.search).get("ingredient")?.slice(0,100)||""}:{t:T;initial?:string}){
   const [care,setCare]=useState("medicine"),[age,setAge]=useState("unsure"),[cover,setCover]=useState("none");
-  const [query,setQuery]=useState(initial.split(" ")[0]||""),[rows,setRows]=useState<Drug[]>([]),[error,setError]=useState(false);
+  const [query,setQuery]=useState(initial),[rows,setRows]=useState<Drug[]>([]),[error,setError]=useState(false);
   useEffect(()=>{json<Drug[]>("/up-edl.json").then(setRows).catch(()=>setError(true));},[]);
   const hits=query.trim()?rows.filter(r=>query.toLowerCase().trim().split(/\s+/).every(s=>(r.name+" "+r.form+" "+r.strength).toLowerCase().includes(s))):[];
   const member:Record<string,[string,string,string]>={CGHS:["CGHS wellness centre · take your beneficiary card.","सीजीएचएस वेलनेस सेंटर पर लाभार्थी कार्ड दिखाएँ।","https://cghs.mohfw.gov.in/"],ECHS:["ECHS polyclinic · take your ECHS card.","ईसीएचएस पॉलीक्लिनिक पर ईसीएचएस कार्ड दिखाएँ।","https://www.echs.gov.in/"],ESIC:["ESIC dispensary · take your insurance number or e-Pehchan card.","ईएसआईसी औषधालय पर बीमा नंबर या ई-पहचान कार्ड दिखाएँ।","https://www.esic.gov.in/"]};
@@ -15,18 +15,19 @@ export function Programmes({t,initial=""}:{t:T;initial?:string}){
       <option value="medicine">{t("Medicines for home","घर के लिए दवाएँ")}</option><option value="hospital">{t("Hospital admission","अस्पताल में भर्ती")}</option><option value="mother">{t("Maternity or sick infant care","मातृत्व या बीमार शिशु की देखभाल")}</option></select></label>
     <label>{t("Is the patient aged 70 or above?","क्या मरीज़ की उम्र 70 वर्ष या अधिक है?")}<select value={age} onChange={e=>setAge(e.target.value)}><option value="unsure">{t("Skip","छोड़ें")}</option><option value="yes">{t("Yes","हाँ")}</option><option value="no">{t("No","नहीं")}</option></select></label>
     <label>{t("Do you have a scheme card?","क्या आपके पास योजना का कार्ड है?")}<select value={cover} onChange={e=>setCover(e.target.value)}><option value="none">{t("None or unsure","नहीं या पता नहीं")}</option>{["PM-JAY","CGHS","ECHS","ESIC"].map(x=><option key={x}>{x}</option>)}</select></label>
-    <p><a href="https://janaushadhi.gov.in/near-by-kendra/">PMBJP</a> · {t("Anyone can ask a Jan Aushadhi Kendra for the published generic pack price.","कोई भी जन औषधि केंद्र पर जेनेरिक पैक का प्रकाशित मूल्य पूछ सकता है।")}</p>
+    <p><a href="/directory">PMBJP</a> · {t("Anyone can ask a Jan Aushadhi Kendra for the published generic pack price.","कोई भी जन औषधि केंद्र पर जेनेरिक पैक का प्रकाशित मूल्य पूछ सकता है।")}</p>
     <p><a href="https://nhm.gov.in/images/pdf/NHM/NHM-Guidelines/Free_Drugs_Service_Intitiative.pdf">NHM</a> · {t("Ask the PHC, CHC or district hospital pharmacy for medicines on its free-drug list. Bring the prescription and check local stock.","पर्चा लेकर पीएचसी, सीएचसी या जिला अस्पताल के दवा काउंटर पर मुफ़्त सूची और उपलब्ध स्टॉक पूछें।")}</p>
-    {(care==="hospital"||cover==="PM-JAY"||age==="yes")&&<p><a href="https://beneficiary.nha.gov.in/">PM-JAY</a> · {t("For eligible hospital packages, ask the empanelled hospital’s Ayushman desk. Bring your scheme card if issued and identity document.","सूचीबद्ध अस्पताल के आयुष्मान काउंटर से भर्ती पैकेज पूछें। पहचान पत्र और जारी आयुष्मान कार्ड साथ लें।")} {age==="yes"&&<a href="https://nha.gov.in/img/resources/English_FAQs_related_to_the_benefits_for_senior_citizens.pdf">{t("Vaya Vandana 70+ enrolment uses Aadhaar e-KYC regardless of income. Check existing scheme choices before enrolment.","70+ वय वंदना में आय की सीमा नहीं है। आधार ई-केवाईसी और मौजूदा योजना के विकल्प जाँचें।")}</a>}</p>}
+    {(care==="hospital"||cover==="PM-JAY"||age==="yes")&&<p><a href="https://beneficiary.nha.gov.in/">PM-JAY</a> · {t("For eligible hospital packages, ask the empanelled hospital’s Ayushman desk. Bring your scheme card if issued and identity document.","सूचीबद्ध अस्पताल के आयुष्मान काउंटर से भर्ती पैकेज पूछें। पहचान पत्र और जारी आयुष्मान कार्ड साथ लें।")} {age==="yes"&&<a href="https://static.pib.gov.in/WriteReadData/specificdocs/documents/2024/nov/doc20241118436001.pdf">{t("Vaya Vandana 70+ enrolment uses Aadhaar e-KYC regardless of income. Check existing scheme choices before enrolment.","70+ वय वंदना में आय की सीमा नहीं है। आधार ई-केवाईसी और मौजूदा योजना के विकल्प जाँचें।")}</a>}</p>}
     {care==="mother"&&<p><a href="https://nhm.gov.in/index4.php?lang=1&level=0&lid=758&linkid=487">JSSK</a> · {t("Ask at a public maternity facility about free drugs for delivery, pregnancy complications or a sick infant under one.","प्रसव, गर्भावस्था की जटिलताओं या एक साल से छोटे बीमार शिशु के लिए सरकारी संस्थान पर मुफ़्त दवाएँ पूछें।")}</p>}
     {member[cover]&&<p><a href={member[cover][2]}>{t(member[cover][0],member[cover][1])}</a></p>}
-    <details><summary>{t("Look up a medicine in the UP master list","यूपी मास्टर सूची में दवा देखें")}</summary>
+    <details open={initial?true:undefined}><summary>{t("Look up a medicine in the UP master list","यूपी मास्टर सूची में दवा देखें")}</summary>
       <label>{t("Ingredient or presentation (English)","घटक या रूप (अंग्रेज़ी)")}<input value={query} onChange={e=>setQuery(e.target.value)}/></label>
       {error?<p>{t("Workbook unavailable.","कार्यपुस्तिका उपलब्ध नहीं है।")}</p>:<><small>{hits.length} {t("matching rows","मिलती पंक्तियाँ")}</small>{hits.slice(0,25).map(d=><p key={d.row}>{d.name} · {d.form} · {d.strength} (#{d.row})</p>)}</>}
       <a href={workbook}>{t("UP NHM source workbook","यूपी एनएचएम स्रोत कार्यपुस्तिका")}</a></details></section>;
 }
 export function DirectoryPage({t}:{t:T}){
-  const [pin,setPin]=useState(""),[area,setArea]=useState("");
+  const value=new URLSearchParams(location.search).get("pin")||"",initial=/^[1-9][0-9]{5}$/.test(value)?value:"";
+  const [pin,setPin]=useState(initial),[area,setArea]=useState(initial);
   return <section className="finderPanel"><h2>{t("Find a public pharmacy","सरकारी दवा केंद्र खोजें")}</h2><form onSubmit={e=>{e.preventDefault();setArea(pin);}}>
     <label>{t("UP PIN code","यूपी पिन कोड")}<input required pattern="[1-9][0-9]{5}" maxLength={6} inputMode="numeric" value={pin} onChange={e=>{setPin(e.target.value);setArea("");}}/></label><button>{t("Find centres","केंद्र खोजें")}</button>
   </form>{area&&<KendraDirectory pin={area} t={t} lines={[]}/>}</section>;
