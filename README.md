@@ -2,6 +2,8 @@
 
 DawaGhar is a bilingual medicine finder. Search by the name and strength on a prescription, review a photo transcription, find a listed centre by PIN, or compare whole-pack costs using a participating pharmacy's reported inventory. The rehearsal uses fictional shops in isolated rooms.
 
+**AI Kaushal submission.** Follow a Lucknow family’s ₹60 pharmacy trip in the [narrated film](docs/hackathon/submission/DawaGhar-submission.mp4), [seven-slide presentation](docs/hackathon/submission/DawaGhar-submission.pptx) or [PDF](docs/hackathon/submission/DawaGhar-submission.pdf). पूरी फ़िल्म हिन्दी में सुनने के लिए ऑडियो ट्रैक में हिन्दी चुनें। [हिन्दी प्रस्तुति](docs/hackathon/submission/DawaGhar-Hindi.pptx) · [हिन्दी पीडीएफ](docs/hackathon/submission/DawaGhar-Hindi.pdf). The [interactive case and evidence guide](docs/hackathon/submission/Production.md) includes the bilingual counter checks, the team’s PII model, the PgBouncer measurement and instructions for recording a new voiceover.
+
 Install the [DawaGhar Android application](web/downloads/DawaGhar.apk) on Android 8 or newer. Its printed-prescription reader, medicine cabinet, refill estimates, source-linked guide and public UP directory work offline. For optional Gemini reading and live pharmacy inventory, enter the HTTPS address of your DawaGhar installation in **Server settings**. [Android setup and demonstration](docs/MOBILE_CARE.md)
 
 ## Run locally

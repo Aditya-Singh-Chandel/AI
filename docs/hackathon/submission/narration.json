@@ -1,0 +1,57 @@
+[
+  {"id":"opening","lines":[
+    ["hi","I have sixty rupees. Can I get both medicines in one trip?","मेरे पास साठ रुपये हैं। क्या एक ही चक्कर में दोनों दवाएँ मिल जाएँगी?"],
+    ["en","Meet Meera in Lucknow. Team RAG built DawaGhar to answer that question before she leaves home.","ये लखनऊ की मीरा हैं। टीम रैग का दवाघर घर बैठे जवाब देता है।"]]},
+  {"id":"read","lines":[
+    ["en","Meera can photograph the paper, type the name, or speak in Hindi. Here the local reader opens two editable lines.","मीरा पर्चे की फ़ोटो लें, नाम लिखें या हिन्दी में बोलें। यहाँ दो पंक्तियाँ मिलीं।"],
+    ["hi","She checks the strength and quantity against the paper. An unclear line stays out of her basket.","मीरा पर्चे से दवा की ताकत और संख्या मिलाती हैं। जो पंक्ति साफ़ नहीं है, वह सूची में नहीं जुड़ती।"]]},
+  {"id":"review","lines":[
+    ["en","One smudged suffix can change the ingredients. Compare the crop beside the candidates. The pharmacist can ask the prescriber.","अधूरा शब्द दवा के घटक बदल सकता है। मूल पर्चा देखें। फ़ार्मासिस्ट डॉक्टर से पूछ सकता है।"],
+    ["en","On thirteen difficult hospital excerpts, Gemini matched every annotated field on one of five scorable crops. Human review matters here.","अस्पतालों की तेरह कठिन पंक्तियों में पाँच का पूरा अंकन था। जेमिनी ने एक में सभी अंकित विवरण सही पढ़े।"]]},
+  {"id":"privacy","lines":[
+    ["en","Before sharing this text, Meera runs our existing Indian privacy model locally. Watch the name and email disappear.","साझा करने से पहले हमारा भारतीय मॉडल यहीं पाठ जाँचता है। नाम और ईमेल छिप गए।"],
+    ["hi","The strength and tablet count stay readable. Meera checks the masked text herself.","दवा की ताकत और गोलियों की गिनती दिखती रहती है। साझा करने से पहले मीरा छिपाए गए विवरण जाँचती हैं।"]]},
+  {"id":"context","lines":[
+    ["en","The medicine guide uses sourced passages. Meera can flag kidney history, allergies, pregnancy, or a current medicine for pharmacist review.","दवा के साथ स्रोत देखें। गुर्दे की बीमारी, एलर्जी, गर्भावस्था या चल रही दवा फ़ार्मासिस्ट को बताएँ।"],
+    ["en","For scheme questions, the app asks about care setting and existing cover. She can open the official guide or a listed public counter.","योजना के लिए इलाज की जगह और मौजूदा कवर जाँचें। फिर सरकारी जानकारी या केंद्र का पता खोलें।"]]},
+  {"id":"stock","lines":[
+    ["hi","Yesterday's stock report is stale. Ask the pharmacy whether this exact pack is available.","कल की स्टॉक रिपोर्ट पुरानी है। दुकान से पूछते हैं कि यही पैक अभी उपलब्ध है या नहीं।"],
+    ["en","Tap Available. This local WhatsApp reply passes signature verification. The stock change reaches the citizen and refreshes the quote.","उपलब्ध दबाएँ। स्थानीय व्हाट्सऐप उत्तर का हस्ताक्षर जाँचा जाता है। नया स्टॉक दर्ज होते ही नागरिक को नई कीमत मिलती है।"]]},
+  {"id":"trip","lines":[
+    ["en","Two shops quote forty-eight rupees. The extra stop costs twelve. After confirmation, one shop supplies the same basket for fifty-six.","दो दुकानों की दवाएँ अड़तालीस रुपये की हैं। दूसरी दुकान का किराया बारह रुपये है। पुष्टि के बाद एक दुकान पर कुल छप्पन रुपये लगते हैं।"],
+    ["hi","One stop leaves four rupees from her budget. She can request a pickup hold and open directions.","एक ही दुकान जाने पर बजट में चार रुपये बचते हैं। मीरा दवा अलग रखने को कह सकती हैं और रास्ता देख सकती हैं।"]]},
+  {"id":"sheet","lines":[
+    ["en","Take a bilingual sheet to the counter. Fifteen tablets need two whole packs. Jan Aushadhi code twenty-three totals thirteen rupees twelve paise.","हिन्दी–अंग्रेज़ी पर्ची लें। पंद्रह गोलियों के लिए दो पैक चाहिए। जन औषधि कोड तेईस की कीमत तेरह रुपये बारह पैसे है।"],
+    ["en","It prints the code, dated price and unresolved lines. Only comparable, priced lines count towards the difference.","पर्ची पर कोड, दाम की तारीख और अधूरी पंक्तियाँ देखें। अंतर तभी गिना जाता है जब दोनों दाम मिलें।"]]},
+  {"id":"liquid","lines":[
+    ["hi","For one hundred millilitres, two small bottles leave twenty millilitres over.","सौ मिलीलीटर चाहिए। साठ मिलीलीटर की दो बोतलें लेने पर बीस मिलीलीटर बचता है।"],
+    ["en","The hundred-millilitre sample offer costs twenty-four rupees. Changing the concentration blocks the comparison.","सौ मिलीलीटर की नमूना बोतल चौबीस रुपये की है। दवा की सांद्रता अलग हो तो तुलना रुकती है।"]]},
+  {"id":"bill","lines":[
+    ["en","At the counter, a six-fifty strip differs from a five-hundred-milligram prescription. Meera sees the mismatch before accepting it.","पर्चे पर पाँच सौ मिलीग्राम है, लेकिन स्ट्रिप पर साढ़े छह सौ है। लेने से पहले मीरा को अंतर दिखता है।"],
+    ["en","On a separate sample bill, twenty tablets plus the entered tax give a ceiling of nineteen rupees fifty-three. The order and complaint link are attached.","एक अलग नमूना बिल में बीस गोलियों और दर्ज कर की सीमा उन्नीस रुपये तिरपन पैसे है। साथ में आदेश और शिकायत का लिंक है।"]]},
+  {"id":"batch","lines":[
+    ["en","The batch and manufacturer matter. This exact historical lot appears in the regulator's May quality alert.","बैच और निर्माता दोनों ज़रूरी हैं। यह पुराना बैच नियामक की मई की गुणवत्ता सूचना में दर्ज है।"],
+    ["hi","Save a batch to check it when a new notice is loaded. A different batch gets its own result.","बैच सहेजें। नई सूचना आने पर फिर जाँचें। दूसरे बैच का नतीजा अलग दिखता है।"]]},
+  {"id":"cabinet","lines":[
+    ["en","Check the new prescription against the cabinet, including over-the-counter products. Two brand names can contain the same ingredient.","नई पर्ची को घर की दवाओं से मिलाएँ। बिना पर्चे खरीदी दवाएँ भी जोड़ें। दो ब्रांड में एक ही घटक हो सकता है।"],
+    ["en","For warfarin and ibuprofen, the source identifies an interaction. Meera takes that specific question to her pharmacist.","वारफ़रिन और आइबुप्रोफ़ेन साथ होने पर स्रोत में परस्पर असर दर्ज है। मीरा यह सवाल फ़ार्मासिस्ट को दिखाती हैं।"]]},
+  {"id":"refill","lines":[
+    ["hi","The first supply covers three days. A delivery on the thirteenth would arrive too late.","पहली दवा तीन दिन की बची है। तेरह तारीख को डिलीवरी देर से पहुँचेगी।"],
+    ["en","One confirmed pickup on the eleventh covers both refills. The calculation uses the daily use already recorded by the citizen.","ग्यारह तारीख को एक ही चक्कर में दोनों दवाएँ मिलती हैं। हिसाब नागरिक की दर्ज की हुई रोज़ की खपत से बनता है।"]]},
+  {"id":"restock","lines":[
+    ["en","At the pharmacy, the invoice says twenty-four arrived. The shelf count is four. Against a target of twelve, the restock draft is eight packs.","दुकान के बिल पर चौबीस पैक आए थे। शेल्फ पर चार बचे हैं। बारह के लक्ष्य के लिए आठ पैक का मसौदा बनता है।"],
+    ["en","The pharmacist confirms a count and sale price. The district view distinguishes sold-out reports from pharmacies that never replied.","फ़ार्मासिस्ट गिनती और बिक्री मूल्य जाँचता है। ज़िले की रिपोर्ट में स्टॉक ख़त्म और जवाब न मिलने की स्थिति अलग दिखती है।"]]},
+  {"id":"architecture","lines":[
+    ["en","Follow a request. Fast API and LangGraph route text, voice and images. AI extracts candidates. A person confirms the medicine.","अनुरोध का रास्ता देखिए। फ़ास्ट एपीआई और लैंगग्राफ पाठ, आवाज़ और फ़ोटो को भेजते हैं। एआई पढ़ता है और व्यक्ति दवा की पुष्टि करता है।"],
+    ["en","Five presentation fields gate a match. The solver prices whole packs and the return trip. A signed reply updates the database and wakes the screen.","पाँच विवरण मिलने पर ही तुलना होती है। पूरे पैक और आने-जाने का खर्च जुड़ता है। सत्यापित उत्तर डेटाबेस और स्क्रीन को अपडेट करता है।"]]},
+  {"id":"scale","lines":[
+    ["en","In our isolated pool test, sixteen simultaneous clients completed sixteen transactions on four PostgreSQL backends through P G Bouncer.","अलग पूल परीक्षण में सोलह क्लाइंट ने पीजीबाउंसर से चार पोस्टग्रेस कनेक्शन पर सोलह लेनदेन पूरे किए।"],
+    ["en","Separately, sixty-four warmed searches passed at eight concurrent requests. The ninety-fifth percentile was one hundred ninety milliseconds.","अलग परीक्षण में एक साथ आठ अनुरोधों पर चौंसठ खोज सफल रहीं। पचानवेवाँ पर्सेंटाइल एक सौ नब्बे मिलीसेकंड था।"]]},
+  {"id":"voice","lines":[
+    ["en","For Hindi voice search, install the voice dependencies and prepare Whisper on the server. Open the finder on localhost or HTTPS.","हिन्दी आवाज़ से खोज के लिए सर्वर पर वॉइस पैकेज और व्हिस्पर मॉडल लगाएँ। फ़ाइंडर लोकलहोस्ट या एचटीटीपीएस पर खोलें।"],
+    ["hi","Choose Hindi, allow the microphone, speak, then check the transcript. The Listen button reads the result aloud.","हिन्दी चुनें, माइक्रोफ़ोन की अनुमति दें, बोलें और लिखे हुए शब्द जाँचें। सुनें बटन से जवाब सुन सकते हैं।"],
+    ["en","To use your team's voices in this film, record against the captions, then run this command.","फ़िल्म में अपनी टीम की आवाज़ लगाने के लिए कैप्शन के समय पर रिकॉर्ड करें और यह कमांड चलाएँ।"]]},
+  {"id":"close","lines":[
+    ["en","Meera started with a prescription and sixty rupees. Now she can name the shop, explain the price, and check the strip in her hand.","मीरा के पास एक पर्चा और साठ रुपये थे। अब उन्हें दुकान, पूरी कीमत और स्ट्रिप जाँचने का तरीका मालूम है।"],
+    ["hi","Both medicines, one journey, fifty-six rupees. That is DawaGhar.","दोनों दवाएँ, एक चक्कर, छप्पन रुपये। यही है दवाघर।"]]}
+]

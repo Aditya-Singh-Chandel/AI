@@ -1,0 +1,31 @@
+services:
+  database:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POOL_DEMO_PASSWORD:?Set a temporary password for this isolated run}
+      POSTGRES_DB: pool_demo
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d pool_demo"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  pool:
+    build: .
+    environment:
+      POOL_DEMO_PASSWORD: ${POOL_DEMO_PASSWORD}
+    depends_on:
+      database: {condition: service_healthy}
+    tmpfs: [/run/pgbouncer]
+  measure:
+    image: postgres:16-alpine
+    profiles: [measure]
+    depends_on: [pool]
+    environment:
+      PGPASSWORD: ${POOL_DEMO_PASSWORD}
+      PGDATABASE: pool_demo
+      PGUSER: postgres
+      PGHOST: pool
+      PGPORT: 6432
+    entrypoint: ["/bin/sh", "/measure.sh"]
+    volumes: ["./measure.sh:/measure.sh:ro"]

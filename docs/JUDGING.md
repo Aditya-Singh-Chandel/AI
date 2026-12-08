@@ -1,5 +1,7 @@
 # DawaGhar at AI Kaushal 2026
 
+**Submission for judging.** Team RAG’s [bilingual film](hackathon/submission/DawaGhar-submission.mp4) runs 4:54. The [editable deck](hackathon/submission/DawaGhar-submission.pptx) follows all seven slides in the organizer’s guide. Open the [replay and evidence guide](hackathon/submission/Production.md) for the working case, the rubric map, the independent pool measurement and the source records.
+
 The participant guide sets the build window at **11:00 AM IST on 8 December to 11:00 AM IST on 9 December 2026**. Page 2 allows an existing project and limits the demo and submission to features newly developed during the event. The 7 December repository, handwriting changes and recordings are preparation. The organizer will announce the slides/docs submission format on the day. Registration is at 8:00 AM IST on 8 December at IIIT Lucknow. Bring the Luma QR, eligibility proof, laptop, charger and adapters.
 
 The December 8 implementation and measured results are recorded in the [citizen and partner workflow evidence](FINDER_CONTRACT.md). It includes the reviewed shelf-card importer, live Gemini upload check, multi-pharmacy comparison and the observed handwriting limits.
@@ -10,7 +12,7 @@ The December 8 implementation and measured results are recorded in the [citizen 
 |---|---|
 | [Working prototype presentation](hackathon/DawaGhar-working-demo.pptx) | Rehearse the implemented citizen and demo-pharmacist flow, the India-only handwriting findings and the quote arithmetic. |
 | [Narrated practice video](hackathon/DawaGhar-pre-event-rehearsal.mp4) and [English captions](hackathon/DawaGhar-pre-event-rehearsal.srt) | Play locally with both files in the same folder. The recording shows the 7 December build. |
-| [Editable event deck](hackathon/DawaGhar-event-deck.pptx) | Team RAG’s seven slides in the supplied event template cover the Android application, source-grounded retrieval, measured OCR performance and the path to deployment. |
+| [Earlier event deck](hackathon/DawaGhar-event-deck.pptx) | The earlier seven-slide version documents the Android application, source-grounded retrieval and measured OCR performance. |
 | [Indian handwriting evidence](HANDWRITING_INDIA.md) | Source pages, image-selection rules, scored fields, limits and reproduction commands. |
 | [Owner’s guide](OWNER_GUIDE.md) | Existing backend, frontend, partner directory, OCR, health-programme references and worked basket arithmetic. |
 
