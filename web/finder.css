@@ -203,3 +203,12 @@
   .quickTasks {gap:8px}
   .quickTasks a {padding:13px 17px}
 }
+.nearbyEnquiry,.whisperVoice .stack {display:grid;gap:.6rem;justify-items:start;margin:.7rem 0;max-width:100%}
+.nearbyEnquiry small,.publicSupply small {color:#40594c}
+.nearbyEnquiry [role=status] {width:100%;overflow-wrap:anywhere}
+.whisperVoice label,.whisperVoice input,.whisperVoice textarea {max-width:100%;min-width:0}
+.whisperVoice textarea {width:min(100%,34rem)}
+.stripState {padding:.55rem .8rem;border-inline-start:4px solid #66716b;background:#f4f5f3}
+.stripState.same_pack,.stripState.same_presentation {border-color:#19775a}
+.stripState.different {border-color:#a43b24}
+.reviewWarning {padding:.6rem .8rem;border-inline-start:4px solid #8d5428;background:#fff5df;color:#503518}

@@ -2,6 +2,8 @@
 
 ## Run from the repository root
 
+The multi-pharmacy workflow regression is included in `python tests/verify.py`. It covers the 3 km boundary, distinct fresh and unknown shops, cross-quantity and exact-formulation cooldown, signed-in partner answers, expiry, a 90-minute hold, district coverage, private review crops and editable Whisper text. Run `python tests/verify_reference_storage.py` and `python tests/verify_reference_storage.py --spatial` to exercise full public-catalogue ingestion and re-import against disposable pgvector and PostGIS databases, respectively. Each command includes a real HTTP lookup.
+
 Use Python 3.12, Node 20 or newer, and Chromium. The Windows launcher installs the app in `.pilot`. The test requirements add PyMuPDF for cropping the published prescriptions. On Linux install Tesseract with its English and Hindi language packs. On Windows enable a supported Windows OCR language.
 
 ```powershell

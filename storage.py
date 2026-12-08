@@ -89,6 +89,25 @@ def initialize_postgres():
         if not db.execute("SELECT 1 FROM schema_versions WHERE version=1").fetchone():
             db.execute(Path(__file__).with_name("postgres_schema.sql").read_text(encoding="utf-8"))
             db.execute("INSERT INTO schema_versions VALUES(1)")
+        if not db.execute("SELECT 1 FROM schema_versions WHERE version=2").fetchone():
+            db.execute(NEARBY_SCHEMA)
+            db.execute("INSERT INTO schema_versions VALUES(2)")
+        if not db.execute("SELECT 1 FROM schema_versions WHERE version=3").fetchone():
+            db.execute(LOCALITY_SCHEMA)
+            db.execute("INSERT INTO schema_versions VALUES(3)")
+        if not db.execute("SELECT 1 FROM schema_versions WHERE version=4").fetchone():
+            db.execute(OBJECT_SCHEMA)
+            db.execute("INSERT INTO schema_versions VALUES(4)")
+
+
+# The snapshot stores the discounted price the pharmacist was actually asked to confirm.
+NEARBY_SCHEMA = """CREATE TABLE IF NOT EXISTS nearby_checks(
+    request_id BIGINT PRIMARY KEY, shop BIGINT NOT NULL, formulation TEXT NOT NULL, created DOUBLE PRECISION NOT NULL,
+    pack INTEGER, offered_price INTEGER, accepted_price INTEGER, delivery TEXT NOT NULL DEFAULT 'desk');
+    CREATE INDEX IF NOT EXISTS nearby_cooldown ON nearby_checks(shop,formulation,created);"""
+LOCALITY_SCHEMA = "CREATE TABLE IF NOT EXISTS partner_locality(shop BIGINT PRIMARY KEY,tehsil TEXT NOT NULL)"
+OBJECT_SCHEMA = """CREATE TABLE IF NOT EXISTS review_objects(object_key TEXT PRIMARY KEY,bucket TEXT NOT NULL,expires DOUBLE PRECISION NOT NULL);
+    CREATE INDEX IF NOT EXISTS review_object_expiry ON review_objects(expires);"""
 
 
 def begin_write(db, key=None):

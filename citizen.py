@@ -249,8 +249,8 @@ def routes(connect, read_photo_bytes, prepare_image):
                         status=("available" if packs else "sold_out") if fresh else "unconfirmed")
             reply = replies.get((shop["id"],code or reference,1,True))
             if reply and reply["answered"] > (observed or 0):
-                status = {"reported":"available", "declined":"declined", "stale":"unconfirmed"}[reply["status"]]
-                shop.update(status=status, price=None, packs=None,
+                status = {"confirmed":"available","reported":"available", "declined":"declined", "stale":"unconfirmed"}[reply["status"]]
+                shop.update(status=status, price=reply["accepted_price"] if reply["status"]=="confirmed" else None, packs=None,
                             above_published_mrp=False, observed=reply["answered"])
         return sorted(shops,key=lambda s:(s["status"]!="available",s["price"] or 0,s["km"] or 0,s["name"]))
     from patient_records import routes as patient_routes

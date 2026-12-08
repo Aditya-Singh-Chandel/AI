@@ -24,8 +24,8 @@ async function offlineDirectory(url){
   const nearby=exact.length<3?places.filter(c=>c.pin!==key&&(origin?c.km!=null:c.district===district)).sort(ranked).slice(0,3):[];
   return Response.json({pin:key,district,same_pin:exact.length,origin,known:!!(exact.length||pins[key]),as_of:"2026-12-08",centres:[...exact.sort(ranked),...nearby]});
 }
-const cacheName="dawaghar-public-v20";
-const publicFiles=["/style.css","/finder.css?v=19","/manifest.webmanifest","/icon192.png","/icon512.png","/pmbjp.json","/offline.html","/index.html","/finder.js?v=20","/leaflet.css","/up-edl.json","/directory-data/up-pins","/directory-data/up-centres","/directory-data/districts"];
+const cacheName="dawaghar-public-v21";
+const publicFiles=["/style.css","/finder.css?v=20","/manifest.webmanifest","/icon192.png","/icon512.png","/pmbjp.json","/offline.html","/index.html","/finder.js?v=21","/leaflet.css","/up-edl.json","/directory-data/up-pins","/directory-data/up-centres","/directory-data/districts"];
 publicFiles.push("/medicine-knowledge.json","/knowledge-embeddings.json","/pharmacy-counter.webp");
 self.addEventListener("install",event=>event.waitUntil((async()=>{
   const cache=await caches.open(cacheName);

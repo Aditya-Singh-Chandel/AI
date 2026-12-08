@@ -103,3 +103,14 @@ dialog h2 { margin-inline-end: 0; }
 .kendraActions {display:flex;align-items:center;flex-wrap:wrap;gap:.5rem 1rem;margin-top:.7rem}
 .kendraActions a {color:#17563d;text-decoration:underline;text-underline-offset:.15em}
 .kendraList select {max-width:100%}
+#districtPlot svg {display:block;width:100%;max-width:46rem;background:#eff4f5;border-radius:.5rem;margin:.7rem 0}
+#districtPlot circle {cursor:pointer;stroke:#fff;stroke-width:1.2}
+#districtPlot circle:focus {stroke:#182d39;stroke-width:3}
+#districtPlot [data-state=unknown] {fill:#71828a}
+#districtPlot [data-state=current] {fill:#147260}
+#districtPlot [data-state=shortage] {fill:#ad451e}
+.mapLegend {display:flex;flex-wrap:wrap;gap:1rem}
+.mapLegend span::before {display:inline-block;content:"";border-radius:50%;width:.8em;height:.8em;margin-right:.3rem;background:#71828a}
+.mapLegend [data-state=current]::before {background:#147260}
+.mapLegend [data-state=shortage]::before {background:#ad451e}
+#statePanel select {max-width:100%}

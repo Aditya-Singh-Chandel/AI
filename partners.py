@@ -23,6 +23,7 @@ class Pharmacy(BaseModel):
     longitude: float = Field(ge=-180, le=180)
     opted_in: bool
     district: str | None = Field(None,max_length=60)
+    tehsil: str | None = Field(None,max_length=80)
     whatsapp: bool = False
     discount: int = Field(default=0,ge=0,le=99)
     facility_kind: str = Field(default='Private',pattern=r'^(Private|Jan Aushadhi|PHC|CHC|DH)$')
@@ -201,6 +202,8 @@ def routes(connect, catalog):
         with closing(connect()) as db:
             row = account(db, x_partner)
             result={k: row[k] for k in ("name","address","pin","phone","latitude","longitude","active","revision","discount","facility_kind","whatsapp","district")}
+            locality=db.execute("SELECT tehsil FROM partner_locality WHERE shop=?",(row["id"],)).fetchone()
+            result["tehsil"]=locality["tehsil"] if locality else ""
             result["inventory"]=[dict(r) for r in db.execute(
                 "SELECT product,pack,packs,price,observed FROM partner_stock WHERE shop=? ORDER BY product",(row["id"],))]
             from presentations import product
@@ -215,6 +218,9 @@ def routes(connect, catalog):
             raise HTTPException(422,"Unknown UP district")
         with closing(connect()) as db, db:
             row = account(db, x_partner)
+            if profile.tehsil is not None:
+                db.execute("""INSERT INTO partner_locality VALUES(?,?) ON CONFLICT(shop) DO UPDATE SET tehsil=excluded.tehsil""",
+                           (row["id"]," ".join(profile.tehsil.split())))
             db.execute("""UPDATE partners SET name=?,address=?,pin=?,phone=?,latitude=?,longitude=?,active=?,discount=?,facility_kind=?,whatsapp=?,district=?
                           WHERE id=?""",(profile.name.strip(),profile.address.strip(),profile.pin,profile.phone,
                                          profile.latitude,profile.longitude,int(profile.opted_in),profile.discount,profile.facility_kind,int(profile.whatsapp),profile.district or None,row["id"]))

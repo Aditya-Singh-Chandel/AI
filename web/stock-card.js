@@ -21,6 +21,10 @@ function mountPartnerTools({token,tr,request,notice,revision,refresh}) {
   node("p",section,tr("Use a shelf count showing the exact product, units per pack, packs on shelf and price per pack. You can also upload a CSV with this header.","सही दवा, प्रति पैक इकाइयाँ, उपलब्ध पैक और प्रति पैक कीमत वाला स्टॉक रजिस्टर लें। इस शीर्षक वाली CSV भी अपलोड कर सकते हैं।"));
   const header="code,tablets_per_pack,packs_available,pack_price_inr";
   node("code",section,header);
+  const sourceLabel=node("label",section,tr("Document type","दस्तावेज़ का प्रकार"));
+  const source=node("select",sourceLabel);
+  source.add(new Option(tr("Shelf count or stock register","शेल्फ गिनती या स्टॉक रजिस्टर"),"shelf"));
+  source.add(new Option(tr("Purchase invoice · count stock on hand","खरीद बिल · वर्तमान स्टॉक गिनें"),"invoice"));
   const file=node("input",section);file.type="file";file.accept="image/*";
   const photo=node("img",section);photo.style.maxWidth="100%";photo.hidden=true;photo.alt=tr("Original shelf card","मूल स्टॉक कार्ड");
   const editor=node("div",section), reader=node("div",section);
@@ -34,6 +38,7 @@ function mountPartnerTools({token,tr,request,notice,revision,refresh}) {
     const wrap=node("label",parent,label),input=node("input",wrap);
     input.type=type;input.value=value;input.required=true;return input;
   }
+  source.onchange=()=>{file.onchange();if(source.value==="invoice")notice(tr("Count the packs physically available before publishing an invoice row.","बिल की पंक्ति प्रकाशित करने से पहले उपलब्ध पैक खुद गिनें।"));};
   const catalogue=fetch("/citizen-api/packs").then(r=>r.json()).then(r=>r.products).catch(()=>[]);
   function addRow(raw,level,box,fields={}){
     const article=node("article",editor);article.className="store stack";
@@ -55,6 +60,7 @@ function mountPartnerTools({token,tr,request,notice,revision,refresh}) {
     const named=raw.match(/^(.+?)\s*[,|\s]\s*(\d+)\s*[,|\s]\s*(\d+)\s*[,|\s]\s*(?:₹|Rs\.?)?\s*(\d+(?:\.\d{1,2})?)\s*$/i);
     const parsed=cells||named;
     const values=[fields.product||parsed?.[1]||"",fields.pack||parsed?.[2]||"",fields.packs||parsed?.[3]||"",fields.price||parsed?.[4]||""];
+    if(source.value==="invoice"){values[2]="";values[3]="";}
     const uncertain=level==="low"||raw.includes("?");
     const search=field(article,tr("Find printed product or code","लिखा उत्पाद या कोड खोजें"),"search",values[0]);
     search.required=false;
@@ -139,6 +145,11 @@ function mountPartnerTools({token,tr,request,notice,revision,refresh}) {
         action(box,tr("Ask prescriber to clarify","डॉक्टर से स्पष्टीकरण लें"),()=>reply({available:false}));
       }else{
         action(box,tr("Available","उपलब्ध"),()=>reply({available:true}));
+        if(r.offered_price!=null){
+          const price=new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(r.offered_price/100);
+          action(box,tr("Confirm stock and pack price","स्टॉक और पैक की कीमत की पुष्टि करें")+" · "+price,
+            ()=>reply({available:true,confirm_price:true}));
+        }
         if(r.kind==="hold")action(box,tr("Set aside for 90 minutes","90 मिनट के लिए अलग रखें"),()=>reply({available:true,hold:true}));
         action(box,tr("Sold out","स्टॉक खत्म"),()=>reply({available:false}));
       }

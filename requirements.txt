@@ -8,3 +8,5 @@ redis==5.2.1
 psycopg==3.3.10
 psycopg-binary==3.3.10
 psycopg-pool==3.3.1
+langgraph==1.2.25
+boto3==1.44.20

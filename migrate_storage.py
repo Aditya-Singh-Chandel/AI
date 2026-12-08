@@ -23,7 +23,7 @@ def migrate(source):
             tables = [row[0] for row in dst.execute("""SELECT tablename FROM pg_tables
                      WHERE schemaname='dawaghar' AND tablename<>'schema_versions' ORDER BY tablename""")]
             src_tables = {row[0] for row in src.execute("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
-            if set(tables) != src_tables:
+            if not src_tables.issubset(tables) or set(tables)-src_tables-{"nearby_checks","partner_locality","review_objects"}:
                 raise ValueError("SQLite tables differ from the installed schema. Run the current SQLite app on a backup first.")
             dst.execute(sql.SQL("LOCK TABLE {} IN ACCESS EXCLUSIVE MODE").format(
                 sql.SQL(", ").join(map(sql.Identifier, tables))))
@@ -32,6 +32,9 @@ def migrate(source):
                     raise ValueError("The destination already contains DawaGhar records. Use an empty database.")
             counts = {}
             for table in tables:
+                if table not in src_tables:
+                    counts[table] = 0
+                    continue
                 columns = [row[0] for row in dst.execute("""SELECT column_name FROM information_schema.columns
                            WHERE table_schema='dawaghar' AND table_name=%s ORDER BY ordinal_position""", (table,))]
                 source_columns = {row[1] for row in src.execute(f'PRAGMA table_info("{table}")')}

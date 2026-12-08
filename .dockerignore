@@ -1,6 +1,13 @@
 **
 !Dockerfile
 !requirements.txt
+!requirements-voice.txt
+!tools/
+!tools/prepare_whisper.py
+!citizen_workflow.py
+!speech_input.py
+!public_catalogue.py
+!review_objects.py
 !app.py
 !citizen.py
 !patient_records.py

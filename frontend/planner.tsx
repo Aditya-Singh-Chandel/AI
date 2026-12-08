@@ -11,7 +11,8 @@ import {Steps} from "./navigation";
 
 type Offer={key:string;presentation:string;status:"confirmed"|"reported"|"declined"|"unknown"|"insufficient"|"stale";price:number|null;amount:number|null;observed:number|null;packs:number|null;pack:number|null;reported_packs:number|null};
 type Shop={id:number;name:string;address:string;phone:string|null;sample?:boolean;point:Point;km:number|null;lines:Offer[]};
-type Result=Omit<Quote,"stores"|"frontier">&{stores:(Omit<Quote["stores"][number],"lines">&Omit<Shop,"lines">&{lines:(Quote["stores"][number]["lines"][number]&Offer)[]})[];origin:Point|null;optimizer_limit:number;items:{key:string;name:string}[];frontier:(Quote["frontier"][number]&{legs_km:number[]})[]};
+type PublicOption={pm_pack:{code:string;name:string;pack:string;mrp:number}|null;edl_exact:boolean;edl_ingredient:boolean;pharmacist_review:boolean};
+type Result=Omit<Quote,"stores"|"frontier">&{stores:(Omit<Quote["stores"][number],"lines">&Omit<Shop,"lines">&{lines:(Quote["stores"][number]["lines"][number]&Offer)[]})[];origin:Point|null;optimizer_limit:number;items:{key:string;name:string}[];public_options?:PublicOption[];frontier:(Quote["frontier"][number]&{legs_km:number[]})[]};
 export function Pick({value,chosen,products,t,change,choose}:{value:string;chosen?:Product;products:Product[];t:T;change:(v:string)=>void;choose:(p:Product)=>void}){
   type References={matches:Product[];similar:Product[];name_only:Product[]};
   const [brands,setBrands]=useState<References|null>(null),[error,setError]=useState(false),[loading,setLoading]=useState(false);
@@ -39,38 +40,97 @@ export function Pick({value,chosen,products,t,change,choose}:{value:string;chose
 const statusText=(status:string,t:T)=>({confirmed:t("Reported available","उपलब्ध बताया गया"),reported:t("Pharmacist confirmed this quantity · ask for the price","फार्मासिस्ट ने मात्रा की पुष्टि की · कीमत पूछें"),declined:t("Pharmacy cannot supply this quantity","दुकान यह मात्रा नहीं दे सकती"),unknown:t("Awaiting a stock report","स्टॉक रिपोर्ट की प्रतीक्षा है"),insufficient:t("Insufficient stock","स्टॉक कम"),stale:t("Old stock report","पुरानी स्टॉक रिपोर्ट")}[status]||status);
 const hasStock=(s:string)=>s==="confirmed"||s==="reported";
 type Ticket={state:string;expires:number;hold_code?:string;medicine?:Product};
+let ticketStreams=0;
 export function TicketStatus({token,t,onUse,onAnswered}:{token:string;t:T;onUse?:(p:Product)=>void;onAnswered?:()=>void}){
   const [result,setResult]=useState<Ticket|null>(null),[error,setError]=useState(false);
   const notify=useRef(onAnswered);
   useEffect(()=>{notify.current=onAnswered;},[onAnswered]);
   useEffect(()=>{
     let active=true, pollTimer:ReturnType<typeof setTimeout>, expiryTimer:ReturnType<typeof setTimeout>;
+    const connection=new AbortController();
     setResult(null);setError(false);
     function expire(){
-      active=false;clearTimeout(pollTimer);setResult(null);setError(true);
+      active=false;connection.abort();clearTimeout(pollTimer);setResult(null);setError(true);
+    }
+    function receive(ticket:Ticket){
+      if(!active)return false;
+      const remaining=ticket.expires*1000-Date.now();
+      if(ticket.state==="expired"||remaining<=0){expire();return false;}
+      setResult(ticket);setError(false);clearTimeout(expiryTimer);expiryTimer=setTimeout(expire,remaining);
+      if(ticket.state==="available"||ticket.state==="sold_out")notify.current?.();
+      return ticket.state==="pending";
+    }
+    async function updates(){
+      if(ticketStreams>=2){pollTimer=setTimeout(poll,12000);return;}
+      ticketStreams++;
+      try{
+        const r=await fetch("/citizen-api/ticket/events",{headers:{"X-Ticket":token},cache:"no-store",signal:connection.signal});
+        if(r.status===404){expire();return;}
+        if(!r.ok||!r.body||!r.headers.get("content-type")?.includes("text/event-stream"))throw Error();
+        const reader=r.body.getReader(),decoder=new TextDecoder();let buffer="";
+        while(active){
+          const {value,done}=await reader.read();if(done)break;
+          buffer+=decoder.decode(value,{stream:true});let end=buffer.indexOf("\n\n");
+          while(end>=0){
+            const data=buffer.slice(0,end).split("\n").find(row=>row.startsWith("data:"));
+            buffer=buffer.slice(end+2);
+            if(data&&!receive(JSON.parse(data.slice(5)))){await reader.cancel();return;}
+            end=buffer.indexOf("\n\n");
+          }
+        }
+      }catch{/* Resume from the private ticket snapshot after a disconnected stream. */}
+      finally{ticketStreams--;}
+      if(active)pollTimer=setTimeout(poll,4000);
     }
     async function poll(){
       try{
-        const response=await fetch("/citizen-api/ticket",{headers:{"X-Ticket":token},cache:"no-store"});
+        const response=await fetch("/citizen-api/ticket",{headers:{"X-Ticket":token},cache:"no-store",signal:connection.signal});
         if(!active)return;
         if(response.status===404){expire();return;}
         if(!response.ok)throw Error();
         const ticket:Ticket=await response.json();
         if(!active)return;
-        const remaining=ticket.expires*1000-Date.now();
-        if(remaining<=0){expire();return;}
-        setResult(ticket);setError(false);clearTimeout(expiryTimer);
-        expiryTimer=setTimeout(expire,remaining);
-        if(ticket.state==="pending")pollTimer=setTimeout(poll,12000);
-        else if(ticket.state==="available"||ticket.state==="sold_out")notify.current?.();
+        if(receive(ticket))void updates();
       }catch{if(active){setError(true);pollTimer=setTimeout(poll,15000);}}
     }
     void poll();
-    return()=>{active=false;clearTimeout(pollTimer);clearTimeout(expiryTimer);};
+    return()=>{active=false;connection.abort();clearTimeout(pollTimer);clearTimeout(expiryTimer);};
   },[token]);
   const labels:Record<string,string>={pending:t("Waiting for the pharmacist","फार्मासिस्ट के जवाब की प्रतीक्षा"),clarify:t("Check the original with the prescriber","मूल पर्चा डॉक्टर से जाँचें"),reviewed:t("Pharmacist reviewed","फार्मासिस्ट ने जाँचा"),available:t("Pharmacy replied available","दुकान ने उपलब्ध बताया"),sold_out:t("Pharmacy cannot supply the requested quantity","दुकान माँगी गई मात्रा नहीं दे सकती"),held:t("Set aside by the pharmacy","दुकान ने अलग रख दिया")};
   if(error)return <p role="status">{t("Reply unavailable or expired.","उत्तर उपलब्ध नहीं है या समय समाप्त है।")}</p>;
   return <p role="status">{labels[result?.state||"pending"]} {result?.hold_code&&<b>{result.hold_code} · {t("until","तक")} {new Date(result.expires*1000).toLocaleTimeString()}</b>} {result?.medicine&&<button onClick={()=>onUse?.(result.medicine!)}>{t("Use reviewed presentation","जाँची गई दवा चुनें")} · {result.medicine.name}</button>}</p>;
+}
+
+type NearbyReply={tickets:{ticket:string;name:string;shop:number;km:number}[];fresh:number;cooldown:number;participants:number;location_known:boolean};
+function NearbyEnquiry({item,pin,origin,t,onAnswered}:{item:{key:string;units:number;whole_packs:boolean};pin:string;origin:Point|null;t:T;onAnswered:()=>void}){
+  const key="dg.nearby."+JSON.stringify([pin,origin,item]);
+  const [saved,setSaved]=useState<{result:NearbyReply;until:number}|null>(()=>{
+    try{const stored=JSON.parse(sessionStorage.getItem(key)||"null");return stored&&stored.until>Date.now()?stored:null;}catch{return null;}
+  });
+  const result=saved?.result;
+  useEffect(()=>{
+    if(!saved?.result.tickets.length)return;
+    const timer=setTimeout(()=>{setSaved(null);try{sessionStorage.removeItem(key);}catch{}},Math.max(0,saved.until-Date.now()));
+    return()=>clearTimeout(timer);
+  },[key,saved]);
+  const [busy,setBusy]=useState(false),[error,setError]=useState(false);
+  async function check(){
+    setBusy(true);setError(false);
+    try{const data=await post<NearbyReply>("/citizen-api/check-nearby",{...item,pin,...(origin?{latitude:origin[0],longitude:origin[1]}:{})});
+      const next={result:data,until:Date.now()+7200000};setSaved(next);
+      if(data.tickets.length)try{sessionStorage.setItem(key,JSON.stringify(next));}catch{}
+    }catch{setError(true);}finally{setBusy(false);}
+  }
+  return <div className="nearbyEnquiry"><button disabled={busy||!!result?.tickets.length} onClick={check}>{busy?t("Contacting pharmacies…","दुकानों से पूछ रहे हैं…"):t("Verify live stock nearby","पास की दुकानों से स्टॉक पूछें")}</button>
+    <small>{t("Ask up to five participating pharmacies within 3 km about this quantity.","3 किमी के अंदर अधिकतम पाँच सहभागी दुकानों से इस मात्रा के बारे में पूछें।")}</small>
+    {error&&<p role="alert">{t("Could not send the enquiry. Retry or call a pharmacy.","पूछताछ नहीं भेजी गई। फिर कोशिश करें या दुकान को फ़ोन करें।")}</p>}
+    {result&&<div role="status">{!result.location_known?t("Use GPS or a listed UP PIN to locate nearby shops.","पास की दुकानें ढूँढने के लिए जीपीएस या सूचीबद्ध यूपी पिन दें।"):
+      !result.participants?t("No participating pharmacy within 3 km. Use the public counter contacts.","3 किमी में कोई सहभागी दुकान नहीं है। सरकारी केंद्र के संपर्क देखें।"):
+      result.tickets.length?t("Requests sent","अनुरोध भेजे गए")+" · "+result.tickets.length:
+      result.cooldown?t("Nearby pharmacies were recently asked. The same request can be sent again after two hours.","पास की दुकानों से हाल ही में पूछा गया है। दो घंटे बाद फिर पूछ सकते हैं।"):
+      t("The nearby pharmacies already have current reports.","पास की दुकानों की ताज़ा रिपोर्ट पहले से उपलब्ध है।")}
+      {result.tickets.map(row=><div key={row.ticket}><b>{row.name}</b> · {row.km} km<TicketStatus token={row.ticket} t={t} onAnswered={onAnswered}/></div>)}</div>}
+  </div>;
 }
 export function AskShop({shop,line,units,whole,t,onAnswered}:{shop:{id:number};line:{key:string;status:string};units:number;whole:boolean;t:T;onAnswered?:()=>void}){
   const [ticket,setTicket]=useState(""),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
@@ -91,7 +151,7 @@ export function Planner({products,t,hi}:{products:Product[];t:T;hi:boolean}){
         return p?[{text:p.name,product:p,quantity:"1",whole:true}]:[];}));
     }
   },[example,products]);
-  const [pin,setPin]=useState(()=>{const value=params.get("pin")||"";return /^[1-9][0-9]{5}$/.test(value)?value:(example?"226001":"");});
+  const [pin,setPin]=useState(()=>{const value=params.get("pin")||(example?"":sessionStorage.getItem("dg.pickupPin"))||"";return /^[1-9][0-9]{5}$/.test(value)?value:(example?"226001":"");});
   const [gps,setGps]=useState<Point|null>(null),[subs,setSubs]=useState(false);
   const [result,setResult]=useState<Result|null>(null),[message,setMessage]=useState(""),[busy,setBusy]=useState(false);
   const version=useRef(0);
@@ -119,6 +179,7 @@ export function Planner({products,t,hi}:{products:Product[];t:T;hi:boolean}){
       const r=await post<Result>(stockSource==="sample"?"/citizen-api/sample-basket":"/citizen-api/basket",basketInput);
       if(seq!==version.current)return;
       setResult(r);
+      if(!example)try{sessionStorage.setItem("dg.pickupPin",pin);}catch{}
       requestAnimationFrame(()=>{resultHeading.current?.focus({preventScroll:true});resultHeading.current?.scrollIntoView({block:"start"});});
     }catch (error){
       if(seq===version.current)setMessage(error instanceof Error&&error.message==="Sample pharmacies require a listed UP PIN"?
@@ -163,8 +224,12 @@ export function Planner({products,t,hi}:{products:Product[];t:T;hi:boolean}){
       {!sample&&!covered&&<KendraDirectory pin={pin} t={t} origin={result.origin} lines={lines.map(l=>l.text)} partners={result.stores.map(s=>({point:s.point,label:s.name,status:"stale"}))}/>}
       {!!unresolved.length&&<p>{t("Still needs confirmation","अभी पुष्टि बाकी है")} · {unresolved.map(l=>l.text).join(", ")}</p>}
       {result.items.map((item,i)=><article key={item.key}><h3>{item.name}</h3>
+        {!sample&&result.public_options?.[i]&&<PublicSupply option={result.public_options[i]} t={t}/>}
+        {!sample&&(!result.stores.length||result.stores.some(s=>["unknown","stale"].includes(s.lines[i].status)))&&
+          <NearbyEnquiry key={JSON.stringify([pin,gps,basketInput.items[i]])} item={basketInput.items[i]} pin={pin} origin={gps} t={t} onAnswered={refreshReply}/>}
         {!result.stores.some(s=>hasStock(s.lines[i].status))&&<><p>{sample?t("No sample shop covers this quantity.","इस मात्रा के लिए उदाहरण में स्टॉक नहीं है।"):t("No fresh report covers this quantity. Call a listed pharmacy before travelling.","इस मात्रा की ताज़ा पुष्टि नहीं मिली। जाने से पहले दुकान को फ़ोन करें।")}</p>
-          {!sample&&<ReviewOptions p={selected[i].product!} pin={pin} t={t}/>}</>}
+          </>}
+        {!sample&&<ReviewOptions p={selected[i].product!} pin={pin} t={t}/>}
         {(()=>{const ranked=[...result.stores].sort((a,b)=>Number(hasStock(b.lines[i].status))-Number(hasStock(a.lines[i].status))||(a.lines[i].amount??Infinity)-(b.lines[i].amount??Infinity)||(a.km??Infinity)-(b.km??Infinity));
           const confirmed=ranked.filter(s=>hasStock(s.lines[i].status)).length;
           const shown=Math.min(3,confirmed||ranked.length);
@@ -175,6 +240,7 @@ export function Planner({products,t,hi}:{products:Product[];t:T;hi:boolean}){
             <small>{s.address} {!sample&&line.observed&&" · "+new Date(line.observed*1000).toLocaleString()}</small>
             {!sample&&<div className="buttonRow">{s.phone&&<a className="action" href={"tel:"+s.phone}>{t("Call pharmacy","दुकान को फ़ोन करें")}</a>}
               <a className="action" href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(s.point.join(","))} target="_blank" rel="noreferrer">{t("Open map","नक्शा खोलें")} ↗</a>
+              {result.origin&&<a className="action" href={"https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route="+encodeURIComponent(result.origin.join(",")+";"+s.point.join(","))} target="_blank" rel="noreferrer">{t("Road directions","सड़क मार्ग देखें")} ↗</a>}
               <AskShop shop={s} line={line} t={t} units={Number(selected[i].quantity)} whole={!!selected[i].whole} onAnswered={refreshReply}/></div>}</div>;});
           return <>{offers.slice(0,shown)}{offers.length>shown&&<details><summary>{t("Other pharmacy reports","अन्य दुकानों की रिपोर्ट")} ({offers.length-shown})</summary>{offers.slice(shown)}</details>}</>;
         })()}</article>)}
@@ -192,4 +258,13 @@ function ReviewOptions({p,pin,t}:{p:Product;pin:string;t:T}){
   const [open,setOpen]=useState(false);
   return <details onToggle={e=>setOpen(e.currentTarget.open)}><summary>{t("Check ingredient matches and schemes","घटकों से विकल्प और योजनाएँ देखें")}</summary>
     {open&&<MedicineOptions p={p} pin={pin} t={t}/>}</details>;
+}
+
+function PublicSupply({option:o,t}:{option:PublicOption;t:T}){
+  if(!o.pm_pack&&!o.edl_ingredient&&!o.pharmacist_review)return null;
+  return <div className="publicSupply">
+    {o.pharmacist_review&&<p className="reviewWarning"><strong>{t("Pharmacist review required","फार्मासिस्ट की जाँच ज़रूरी है")}</strong> · {t("Show your prescription before changing this medicine or brand.","यह दवा या ब्रांड बदलने से पहले अपना पर्चा दिखाएँ।")}</p>}
+    {o.pm_pack&&<p>{t("Jan Aushadhi published MRP","जन औषधि प्रकाशित एमआरपी")} · <strong>{o.pm_pack.name}</strong> · {money(o.pm_pack.mrp)} / {o.pm_pack.pack} · #{o.pm_pack.code}</p>}
+    {o.edl_ingredient&&<p>{o.edl_exact?t("This presentation is on the UP essential list. Ask the public counter about free supply.","यह रूप यूपी आवश्यक सूची में है। सरकारी काउंटर पर निःशुल्क स्टॉक पूछें।"):t("An ingredient is on the UP essential list. Confirm the prescribed combination with the public counter.","एक घटक यूपी आवश्यक सूची में है। सरकारी काउंटर से पर्चे के संयोजन की पुष्टि करें।")}</p>}
+  </div>;
 }

@@ -1,4 +1,4 @@
-export async function wavClip(file:File):Promise<Blob>{
+export async function wavClip(file:Blob):Promise<Blob>{
   if(file.size>8_000_000)throw Error("size");
   const context=new AudioContext();
   try{

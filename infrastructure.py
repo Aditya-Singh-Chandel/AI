@@ -1,5 +1,6 @@
 """Shared cache, durable quotas and low-frequency cross-worker event reconciliation."""
 import asyncio
+from contextlib import suppress
 import hashlib
 import json
 import os
@@ -60,6 +61,40 @@ def quota(connect, request, scope, maximum, window=3600):
 
 _listeners = defaultdict(set)
 _lock = threading.Lock()
+_origin = os.urandom(12).hex()
+
+
+def operational_namespace():
+    identity = os.getenv("DAWAGHAR_DATABASE_URL") or os.path.abspath(os.getenv("DAWAGHAR_DB") or "pilot.sqlite3")
+    return "dg:ops:"+hashlib.sha256(identity.encode()).hexdigest()[:20]
+
+
+def cooldown_keys(shops, formulation):
+    return {s:operational_namespace()+f":ping:{s}:{formulation}" for s in shops}
+
+
+def cached_cooldowns(shops, formulation):
+    url = os.getenv("DAWAGHAR_REDIS_URL")
+    keys = cooldown_keys(shops,formulation)
+    if not url or not keys:
+        return set()
+    try:
+        return {s for s,value in zip(keys,redis_client(url).mget(list(keys.values()))) if value}
+    except (RedisError,ValueError):
+        return set()
+
+
+def remember_cooldowns(shops, formulation, until):
+    url = os.getenv("DAWAGHAR_REDIS_URL")
+    if not url or not shops:
+        return
+    try:
+        with redis_client(url).pipeline(transaction=False) as pipe:
+            for key in cooldown_keys(shops,formulation).values():
+                pipe.set(key,"1",exat=int(until))
+            pipe.execute()
+    except (RedisError,ValueError):
+        pass
 
 
 @asynccontextmanager
@@ -77,9 +112,40 @@ async def listen(channel):
                 del _listeners[channel]
 
 
-def wake(channel):
+def _notify_local(channel):
     with _lock:
         listeners = list(_listeners.get(channel, ()))
     for loop, event in listeners:
         if not loop.is_closed():
             loop.call_soon_threadsafe(event.set)
+
+
+def wake(channel):
+    _notify_local(channel)
+    url = os.getenv("DAWAGHAR_REDIS_URL")
+    if url:
+        try:
+            redis_client(url).publish(operational_namespace()+":events",json.dumps([_origin,channel]))
+        except (RedisError,ValueError):
+            pass
+
+
+async def relay_events():
+    from redis.asyncio import Redis as AsyncRedis
+    url = os.getenv("DAWAGHAR_REDIS_URL")
+    if not url:
+        return
+    while True:
+        try:
+            async with AsyncRedis.from_url(url,socket_connect_timeout=2,health_check_interval=20) as client:
+                async with client.pubsub() as feed:
+                    await feed.subscribe(operational_namespace()+":events")
+                    async for message in feed.listen():
+                        if message["type"]!="message":
+                            continue
+                        with suppress(ValueError,TypeError):
+                            origin, channel = json.loads(message["data"])
+                            if origin!=_origin:
+                                _notify_local(tuple(channel) if isinstance(channel,list) else channel)
+        except (RedisError,OSError,ValueError):
+            await asyncio.sleep(3)

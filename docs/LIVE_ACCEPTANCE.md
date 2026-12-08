@@ -18,7 +18,9 @@ On 6 December 2026 the visible Chromium test ran against the local FastAPI serve
 | Field outcomes and district reports | Unverified | District reports currently use rehearsal replies. Claims about shortages, pickup success or savings require field data. |
 | Handwriting, microphone, physical phone and Hindi playback | Unverified | The OCR check covered printed public text. Other inputs need authorized real samples and the target device. |
 
-## Where inputs belong
+The table above records the earlier field check. Current installations can use PostgreSQL, Redis, local Whisper and multi-pharmacy enquiries. See the [current setup guide](../README.md) for provider settings and the [current implementation](SUBMISSION_MAP.md) for entry points. Genuine availability requires a published observation or an explicit response from an enrolled pharmacy.
+
+## Inputs in the original field check
 
 | Purpose | Input and destination |
 |---|---|

@@ -4,7 +4,7 @@ import base64
 import io
 import itertools
 from contextlib import asynccontextmanager
-from infrastructure import listen, wake, quota
+from infrastructure import listen, wake, quota, relay_events
 import json
 import math
 import mimetypes
@@ -19,7 +19,7 @@ from contextlib import closing
 from pathlib import Path
 
 import httpx
-from fastapi import FastAPI, Header, HTTPException, Request, Response
+from fastapi import FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, StreamingResponse
 from dotenv import load_dotenv
 from citizen import routes as citizen_routes
@@ -48,7 +48,10 @@ def cleanup():
             (now, now-INVENTORY_FRESH_SECONDS))
         db.execute("UPDATE partner_requests SET secret=NULL WHERE expires<=? AND secret IS NOT NULL", (now,))
         db.execute("DELETE FROM partner_stock_reports WHERE answered<?",(now-168*3600,))
+        db.execute("DELETE FROM nearby_checks WHERE created<? AND NOT EXISTS (SELECT 1 FROM partner_requests q WHERE q.id=nearby_checks.request_id)", (now-7200,))
         purge_rooms(db)
+    from review_objects import purge
+    purge(connect)
 
 
 @asynccontextmanager
@@ -58,11 +61,13 @@ async def lifespan(app):
             await asyncio.to_thread(cleanup)
             await asyncio.sleep(60)
     task = asyncio.create_task(maintain())
+    relay = asyncio.create_task(relay_events())
     try:
         yield
     finally:
         task.cancel()
-        await asyncio.gather(task,return_exceptions=True)
+        relay.cancel()
+        await asyncio.gather(task,relay,return_exceptions=True)
 
 
 app = FastAPI(title="DawaGhar",version="0.2",lifespan=lifespan)
@@ -144,7 +149,9 @@ def capabilities(request: Request,response: Response):
     if not request.cookies.get("dg_reader"):
         response.set_cookie("dg_reader",secrets.token_urlsafe(20),max_age=3600,httponly=True,samesite="strict",secure=request.url.scheme=="https" or os.getenv("DAWAGHAR_SECURE_COOKIE")=="1")
     response.headers["Cache-Control"]="no-store"
+    from speech_input import configured as whisper_configured
     return {
+        "whisper_configured": whisper_configured(),
         "windows_ocr_host": os.name == "nt",
         "local_ocr_available": os.name == "nt" or bool(shutil.which("tesseract")),
         "bhashini_configured": bool(os.getenv("BHASHINI_INFERENCE_KEY") and os.getenv("BHASHINI_HINDI_ASR_SERVICE")),
@@ -260,12 +267,17 @@ def reply(room:str, check:int, answer:Reply,x_operator:str=Header(default="")):
     wake(room)
     return {"applied":True}
 
+@app.get("/api/v1/govt/coverage")
+def coverage(window_hours:int=24):
+    from district_reports import statewide_coverage
+    return statewide_coverage(connect,window_hours)
+
 @app.get("/api/v1/govt/shortages")
-def shortages(room:str="", district:str="Lucknow", window_hours:int=24):
+def shortages(room:str="", district:str="Lucknow", window_hours:int=24, tehsil:str=""):
     """Latest explicit reply per shop and presentation within the reporting window."""
     if not room:
         from district_reports import live_report
-        return live_report(connect,district,window_hours)
+        return live_report(connect,district,window_hours,tehsil)
     if not 1<=window_hours<=168 or district.casefold()!="lucknow":
         raise HTTPException(422,"Choose Lucknow and a reporting window from 1 to 168 hours")
     end=time.time()
@@ -404,6 +416,14 @@ async def read_hindi_voice(request:Request):
     if not isinstance(reading,str) or not reading.strip() or len(reading)>1500:
         raise HTTPException(422,"No usable transcript")
     return {"text":reading.strip()}
+
+
+@app.post("/api/voice/transcribe")
+async def read_voice(request:Request, language:str=Query(default="auto",pattern="^(auto|hi|en)$")):
+    from speech_input import transcribe as read_speech
+    quota(connect,request,"voice-transcript",30)
+    raw = await read_photo_bytes(request,700000)
+    return await asyncio.to_thread(read_speech,raw,language)
 
 
 from rx_lines import medicine_lines

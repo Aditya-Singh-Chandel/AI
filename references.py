@@ -199,7 +199,13 @@ def public_packs():
 
 @router.get("/references")
 def references(q: str=Query(min_length=1,max_length=240),limit: int=Query(default=8,ge=1,le=50)):
-    return cached("references-v3-"+AS_OF, f"{q.strip().casefold()}|{limit}", lambda: search_names(q,limit))
+    def lookup():
+        result = search_names(q,limit)
+        if not any(result.values()):
+            from public_catalogue import similar_names
+            return {**result,"similar":similar_names(q,limit)}
+        return result
+    return cached("references-v4-"+AS_OF, f"{q.strip().casefold()}|{limit}", lookup)
 
 
 @router.get("/directory/{pin}")

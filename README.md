@@ -16,9 +16,27 @@ The launcher installs the pinned Python packages in `.pilot/`, creates a private
 
 Edit `.env` and restart to change settings. Windows OCR works locally with an installed OCR language. Gemini needs a server-side `GEMINI_API_KEY` and opt-in for each photo. The shared demo login is optional and needs a password of at least eight characters. Host environment variables take precedence.
 
-For each consenting pharmacy, run `.\.pilot\Scripts\python.exe invite_partner.py` on the server. The private edit link lets that pharmacy maintain its listing and stock. The optional WhatsApp integration uses one consenting test handset. Its approved template takes the presentation, requested quantity and quoted pack price, with quick replies in available/sold-out order. Configure the `WA_*` settings in `.env` and the HTTPS callback at `/api/v1/webhooks/wa`.
+For each consenting pharmacy, run `.\.pilot\Scripts\python.exe invite_partner.py` on the server. The private edit link opens its inventory and enquiry inbox. Pharmacies can separately opt in to WhatsApp on their published business number. A private desk works as soon as its profile is published.
 
-For optional Bhashini Hindi voice-clip transcription set `BHASHINI_INFERENCE_KEY` and `BHASHINI_HINDI_ASR_SERVICE`. The browser prepares a mono recording of up to 20 seconds and asks the citizen to send it. [Bhashini ASR integration](https://bhashini-developer-portal.bhashini.co.in/docs/developer-guide/asr/quickstart)
+### Whisper voice search
+
+Install the multilingual CPU reader once in the same Python environment as the app. The installer verifies the pinned small model (about 485 MB). Microphone recording requires localhost or HTTPS. Citizens can also choose an audio file, transcribe up to 20 seconds and edit the names. Inference runs on your server and discards the audio after the request. Each worker handles one transcription at a time. Device speech synthesis reads the result aloud when requested.
+
+```powershell
+.\.pilot\Scripts\python.exe -m pip install -r requirements-voice.txt
+.\.pilot\Scripts\python.exe tools/prepare_whisper.py
+```
+
+For a container with Whisper use `docker compose build --build-arg WITH_WHISPER=1 app` before `docker compose up -d`. The lightweight image supports text, photo and browser voice search.
+
+The larger multilingual Whisper large-v3-turbo weights (about 1.62 GB) are also supported. Run `python tools/prepare_whisper.py --model turbo` to use them on a native installation. The server prefers the installed turbo model. An explicit `DAWAGHAR_WHISPER_MODEL` directory overrides that choice. For Docker, add `--build-arg WHISPER_VARIANT=turbo`. All recognition results are editable before lookup.
+
+### WhatsApp Business setup
+
+1. In the Meta App Dashboard, create an app with the **Connect with customers through WhatsApp** use case. Open **Quickstart → API Setup** and select a sender. Copy its **Phone Number ID** into `WA_NUMBER_ID`, the test access token into `WA_ACCESS_TOKEN`, and the Graph API version shown in the example into `WA_GRAPH_VERSION`. The messaging account and the sender have different IDs. [Meta setup](https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started)
+2. Copy **App settings → Basic → App secret** into `WA_APP_SECRET`. Choose a private random `WA_VERIFY_TOKEN`. Set the callback on the WhatsApp Configuration screen to `https://YOUR-HOST/api/v1/webhooks/wa`, enter that same verification token and subscribe to the `messages` field. Set `DAWAGHAR_PUBLIC_URL` to your public HTTPS origin.
+3. In WhatsApp Manager, request a utility template with three positional body parameters for the exact medicine, requested quantity and offered pack price or price enquiry. State that pressing the first quick reply confirms availability and any displayed price. Add two quick replies in the order **Available**, **Sold out**. Copy the approved name and language into `WA_TEMPLATE` and `WA_TEMPLATE_LANG`.
+4. Before serving participants, assign the app and business messaging assets to a system user and replace the temporary token with its system-user access token. Keep these values in the private server environment. Restart the server after editing settings. [Meta access-token guide](https://developers.facebook.com/documentation/business-messaging/whatsapp/access-tokens)
 
 ## Citizen and pharmacy workflows
 
@@ -27,6 +45,7 @@ Start at `/` to type, speak or scan medicine names. Confirm each pack, choose a 
 * `/illness` searches 28 bilingual illness and symptom topics when you press **Search** or Enter. Open a topic to read its NHS guide, prepare a clinic note on your device or find a medicine already on your prescription.
 * Selecting an Indian brand opens its ingredient comparison. Each match shows how many of five catalogue fields agree. Exact presentations can have locally reported price comparisons. Related strengths and overlapping combinations show their differences for professional review. For Solvin Cold Tablet the comparison uses the NPPA formulation and identifies the abbreviated salt names in PMBI pack 1753. Programme links use the selected ingredients to search the UP essential-drug list.
 * Live stock includes participating pharmacies within 25 km of the estimated PIN location or the supplied GPS location, plus participating shops in the PIN. An unpriced pharmacist reply applies to the requested quantity. Areas without reports show public counter contacts for a stock enquiry.
+* **Verify live stock nearby** asks up to five participating pharmacies within 3 km about an unresolved medicine. A two-hour cooldown covers the same exact formulation at one pharmacy. The private ticket receives stock replies while the trip stays open. A price joins the trip only when a pharmacist affirms it or publishes inventory. A programme entry identifies a facility to ask. A pickup hold requires a separate confirmation.
 * `/account` manages sign-in. `/medicines` keeps saved names. `/refills` updates stock counts and estimates days left from existing daily use. A patient can sign in on the prescription screen and continue the current draft.
 * `/guide` groups the reviewed ingredients by use. A named medicine and optional age range narrow the source passages before bilingual embedding search. Each result identifies its publisher and links to the evidence. [Guide coverage and model](docs/knowledge-contract.md)
 * `/records` saves confirmed medicine lines in a signed-in citizen's account. The patient can add an age band, a reason in their own words and stock counts. The service includes each optional photo only on explicit consent. [Account records and refill calculations](docs/patient-records-contract.md)
@@ -49,7 +68,7 @@ docker compose ps
 docker compose exec app python invite_partner.py
 ```
 
-Compose also runs an internal Redis cache with a 96 MB memory limit. Native deployments can set `DAWAGHAR_REDIS_URL` to a private redis:// or rediss:// endpoint. Search results and public directory lookups expire. Accounts, quoted inventory, reservations and review crops use SQLite WAL in the persistent volume. Cache failures fall back to the local index. Workers sharing this host can use the same SQLite database. For multiple application hosts, configure the shared PostgreSQL backend below. Room events wake local listeners immediately and reconcile across workers every 12 seconds. Reviews expire after 15 minutes, rehearsal rooms after 24 hours. `DAWAGHAR_OCR_HOURLY_LIMIT` defaults to 30 Gemini calls per IP and reader session.
+Compose runs an internal Redis cache with a 96 MB memory limit. Native deployments can set `DAWAGHAR_REDIS_URL` to a private Redis endpoint. Redis caches search results, public directory lookups, versioned stock and enquiry cooldowns, and publishes events between workers. Stock answers and tickets are durable in the operational database. If Redis is offline, the database still enforces cooldowns and connected clients reconcile their state on a timer. Nearby positive confirmations last 12 hours and sold-out confirmations last six. Private review crops in the operational database expire after 15 minutes and rehearsal rooms after 24 hours. `DAWAGHAR_OCR_HOURLY_LIMIT` defaults to 30 Gemini calls per IP and reader session.
 
 The health endpoint at `/healthz` reads from the configured operational database. Native installations use `DAWAGHAR_DB`, which accepts a file path. Compose stores `/data/pilot.sqlite3` in the named volume selected by `DAWAGHAR_VOLUME`. Keep the same volume across releases. A fresh volume starts empty. To migrate an existing native database, take a consistent SQLite backup and restore it into that volume with the app stopped and the database writable by the container's app user. Keep private backups before updates. Removing the volume removes its records. [Docker volume lifecycle](https://docs.docker.com/engine/storage/volumes/)
 
@@ -60,6 +79,10 @@ Set **DAWAGHAR_DATABASE_URL** in the private `.env` to a PostgreSQL connection U
 For an existing SQLite installation, stop application writers, take a consistent backup and configure the destination URL. From the repository root, run `python migrate_storage.py --from-sqlite PATH_TO_BACKUP` with the project environment. The importer takes a consistent read, checks columns and row counts, preserves IDs and sequence positions, and commits all rows together. A nonempty destination is refused. Start the app on the destination and verify an existing account, its records and a partner listing before allowing writes. Keep the backup. A rollback after new writes requires reconciliation.
 
 [Citizen journey and example-stock contract](docs/CITIZEN_JOURNEY.md)
+
+Run `python public_catalogue.py` to load the dated public brand formulary, PMBI packs, UP essential-drug entries and bilingual scheme passages into a separate `dawaghar_public` schema. Import is transactional and repeatable. LangGraph routes confirmed inputs to deterministic stock, strip and scheme services. Trace uploads are disabled for this workflow. The bundled name index, local vector ranking and geographic distance calculation keep discovery available on installations without database extensions. [Reference sources](data/SOURCES.md)
+
+Use `python public_catalogue.py --enable-trigram` to install a database-local spelling index when your role can create the `pg_trgm` extension. PostgreSQL installations that already enable PostGIS or pgvector use their distance or passage-ranking functions. An optional private S3 bucket can hold the crops that citizens explicitly share with a pharmacist. Set `DAWAGHAR_REVIEW_BUCKET` to a dedicated unversioned bucket and configure the server role for bucket-version inspection and get, put and delete on `dawaghar/reviews/*`. Block public access and configure a one-day expiration rule as a backstop. Access through DawaGhar expires after 15 minutes, and an answered crop is immediately closed and queued for erasure. Installations without this setting keep temporary crops in the operational database.
 
 ## Develop and verify
 

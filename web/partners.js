@@ -128,6 +128,9 @@ function operator(){
   const districtLabel=document.createElement("label"),district=document.createElement("select");
   districtLabel.textContent=tr("UP district","उत्तर प्रदेश का ज़िला");district.name="district";
   district.add(new Option(tr("Use PIN district","पिन से ज़िला चुनें"),""));districtLabel.append(district);settings.append(districtLabel);
+  const tehsilLabel=document.createElement("label"),tehsil=document.createElement("input");
+  tehsilLabel.textContent=tr("Tehsil (optional)","तहसील (वैकल्पिक)");tehsil.name="tehsil";tehsil.maxLength=80;tehsil.value=profile.tehsil||"";
+  tehsilLabel.append(tehsil);settings.append(tehsilLabel);
   if(profile.district)district.add(new Option(profile.district,profile.district,true,true));
   fetch("/citizen-api/districts").then(r=>r.json()).then(names=>{for(const name of names)if(name!==profile.district)district.add(new Option(name,name));}).catch(()=>{});
   listing.insertBefore(settings,listing.querySelector("button"));

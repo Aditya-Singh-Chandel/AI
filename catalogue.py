@@ -15,7 +15,7 @@ from partners import discounted_price
 from presentations import (alternatives, composition_match, fields, pack_size, product, related_packs,
                            scheme_matches, signature, strict_brand_peers)
 from references import AS_OF, CENTRES, DISTRICTS, PACKS, PINS, distance
-from infrastructure import cached
+from infrastructure import cached, operational_namespace
 
 PIN_DISTRICTS = defaultdict(set)
 for centre in CENTRES:
@@ -122,20 +122,22 @@ def publish_csv(db, shop, value):
 
 
 def area_shops(db, pin, origin):
-    if origin:
+    from public_catalogue import spatial_rows
+    rows = spatial_rows(db,pin,origin) if origin else None
+    if origin and rows is None:
         lat, lon = origin
         delta_lon = min(180, 0.25/max(.01, math.cos(math.radians(lat))))
         rows = db.execute("""SELECT * FROM partners WHERE active=1 AND
             (pin=? OR (latitude BETWEEN ? AND ? AND longitude BETWEEN ? AND ?))""",
             (pin,lat-.25,lat+.25,lon-delta_lon,lon+delta_lon))
-    else:
+    elif not origin:
         rows = db.execute("SELECT * FROM partners WHERE active=1 AND pin=?", (pin,))
     shops=[]
     for row in rows:
         point = [row["latitude"],row["longitude"]]
         km = round(distance(origin,point),2) if origin else None
         if row["pin"]==pin or km is not None and km<=25:
-            shops.append({**{k:row[k] for k in ("id","name","phone","address","pin","discount","facility_kind")}, "point":point,"km":km})
+            shops.append({**{k:row[k] for k in ("id","name","phone","address","pin","discount","facility_kind","revision")}, "point":point,"km":km})
     return sorted(shops,key=lambda s:(s["km"] is None,s["km"] or 0,s["id"]))
 
 
@@ -175,11 +177,15 @@ def stock_replies(db, shops, keys, now):
     ids = [s["id"] for s in shops]
     places = ",".join("?" for _ in ids)
     codes = ",".join("?" for _ in keys)
-    rows = db.execute(f"""SELECT r.shop,r.key,q.units,q.whole_packs,r.answered,
-        CASE WHEN r.answered<=? THEN 'stale' WHEN r.available=1 THEN 'reported' ELSE 'declined' END AS status
+    rows = db.execute(f"""SELECT r.shop,r.key,q.units,q.whole_packs,r.answered,n.pack,n.accepted_price,
+        CASE WHEN r.answered<=CASE WHEN n.request_id IS NULL THEN ? WHEN r.available=1 THEN ? ELSE ? END
+        THEN 'stale' WHEN r.available=1 AND n.accepted_price IS NOT NULL THEN 'confirmed'
+        WHEN r.available=1 THEN 'reported' ELSE 'declined' END AS status
         FROM partner_stock_reports r JOIN partner_requests q ON q.id=r.request_id
+        LEFT JOIN nearby_checks n ON n.request_id=r.request_id
         WHERE r.shop IN ({places}) AND r.key IN ({codes}) AND r.answered>?
-        ORDER BY r.answered,r.request_id""", (now-REPLY_FRESH_SECONDS,*ids,*keys,now-INVENTORY_FRESH_SECONDS))
+        ORDER BY r.answered,r.request_id""", (now-REPLY_FRESH_SECONDS,now-INVENTORY_FRESH_SECONDS,now-21600,
+                                              *ids,*keys,now-INVENTORY_FRESH_SECONDS))
     return {(r["shop"],r["key"],r["units"],bool(r["whole_packs"])): dict(r) for r in rows}
 
 
@@ -189,6 +195,9 @@ def evidence(item, key, p, shop, row, now, reply=None):
               "observed":None,"amount":None,"age":None,"packs":None,"pack":None,"price":None,"whole_packs":item.whole_packs,
               "reported_packs":None}
     if reply and (not row or reply["answered"] > row["observed"]):
+        if reply["status"]=="confirmed":
+            packs = item.units if item.whole_packs else math.ceil(item.units/reply["pack"])
+            result.update(pack=reply["pack"],packs=packs,price=reply["accepted_price"],amount=packs*reply["accepted_price"])
         return {**result, "status":reply["status"],
                 "observed":reply["answered"], "age":int(now-reply["answered"])}
     if not row:
@@ -280,7 +289,13 @@ def quote(db, body, log=True, *, sample=False):
         stores, stock = sample_inventory(body.pin, origin, products, now)
         replies = {}
     else:
-        stock = stock_rows(db,stores,products)
+        if stores:
+            version = repr((sorted((s["id"],s["revision"]) for s in stores),sorted(products)))
+            raw = cached(operational_namespace()+"-stock-v1",version,
+                         lambda:list(stock_rows(db,stores,products).values()),INVENTORY_FRESH_SECONDS)
+            stock = {(row["shop"],row["code"]):row for row in raw}
+        else:
+            stock = {}
         replies = stock_replies(db,stores,products,now)
     for shop in stores:
         lines = []
@@ -310,13 +325,15 @@ def routes(connect):
 
     @router.post("/basket")
     def basket(body: BasketRequest):
+        from citizen_workflow import run
         with closing(connect()) as db, db:
-            return quote(db,body)
+            return run("discover",{},db=db,basket=body,log=True)
 
     @router.post("/basket/refresh")
     def refresh_basket(body: BasketRequest):
+        from citizen_workflow import run
         with closing(connect()) as db:
-            return quote(db,body,log=False)
+            return run("discover",{},db=db,basket=body,log=False)
 
     @router.post("/sample-basket")
     def sample_basket(body: BasketRequest):
@@ -324,18 +341,16 @@ def routes(connect):
 
     @router.post("/compare-strip")
     def compare_strip(expected: list[Item], observed: str=Query(max_length=32)):
-        if not 1<=len(expected)<=40 or not product(observed):
-            raise HTTPException(422,"Check the confirmed presentations")
-        seen=product(observed)
-        result=[]
-        for item in expected:
-            original=product(item.key)
-            if not original:
-                raise HTTPException(422,"Unknown prescription item")
-            a,b=signature(original),signature(seen)
-            status="same_pack" if item.key==observed else "unverified" if not a or not b else "same_presentation" if a==b else "different"
-            result.append({"key":item.key,"status":status,"pharmacist_review":alternatives(item.key)["pharmacist_review"]})
-        return result
+        from citizen_workflow import run
+        return run("strip",{"observed":observed},items=expected)["lines"]
+
+    @router.get("/scheme-question")
+    def scheme_question(query:str=Query(min_length=1,max_length=240),care:str=Query("medicine",pattern="^(medicine|hospital|mother)$"),
+                        age:str=Query("unsure",pattern="^(unsure|under70|70plus)$"),
+                        cover:str=Query("none",pattern="^(none|PM-JAY|CGHS|ECHS|ESIC)$")):
+        from citizen_workflow import run
+        with closing(connect()) as db:
+            return run("schemes",{"query":query,"care":care,"age":age,"cover":cover},db=db)
 
     @router.get("/alternatives")
     def resolve(key: str=Query(max_length=32), pin: str=Query(default="",pattern=r"^(?:[1-9][0-9]{5})?$")):
@@ -349,6 +364,10 @@ def routes(connect):
         related = {r["product"]["code"]: r for r in related_packs(key)}
         if pin and sig:
             with closing(connect()) as db:
+                from public_catalogue import matching_brands
+                indexed = matching_brands(db,p)
+                if indexed is not None:
+                    peers = indexed
                 shops = area_shops(db,pin,PINS.get(pin,{}).get("point"))
                 active = []
                 for brand in active_brand_stock(db,shops):

@@ -1,4 +1,4 @@
-"""Optional one-handset WhatsApp adapter for the Lucknow test rehearsal."""
+"""Signed WhatsApp replies for participating pharmacies and an isolated rehearsal."""
 import hashlib
 import hmac
 import os
@@ -23,10 +23,22 @@ def partner_configured():
 
 
 def send_request(check, medicine, units, pack, price, recipient=None, prefix="dg"):
+    return send_template(check,[medicine,str(units),f"INR {price/100:.2f} per {pack} tablets"],recipient,prefix)
+
+
+def send_nearby(number,medicine,terms):
+    quantity = f'{terms["units"]} '+("whole packs" if terms["whole_packs"] else "units")
+    price = terms["offered_price"]
+    offer = "price to be confirmed at the counter" if price is None else f"INR {price/100:.2f} per pack"
+    if terms["pack"]:
+        offer += f' ({terms["pack"]} units per pack)'
+    return send_template(number,[medicine,quantity,offer],terms["phone"],"dp")
+
+
+def send_template(check, values, recipient, prefix):
     version=os.environ["WA_GRAPH_VERSION"]
     if not re.fullmatch(r"v\d+\.\d+",version): raise ValueError("Invalid Graph API version")
-    components=[{"type":"body","parameters":[{"type":"text","text":value} for value in
-                 [medicine,str(units),f"INR {price/100:.2f} per {pack} tablets"]]}]
+    components=[{"type":"body","parameters":[{"type":"text","text":value} for value in values]}]
     for index,answer in enumerate(("yes","no")):
         components.append({"type":"button","sub_type":"quick_reply","index":str(index),
                            "parameters":[{"type":"payload","payload":f"{prefix}.{check}.{answer}"}]})

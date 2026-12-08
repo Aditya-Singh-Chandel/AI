@@ -16,7 +16,8 @@ def main():
     args=parser.parse_args()
     with tempfile.TemporaryDirectory() as temp:
         env = {k:v for k,v in os.environ.items() if not k.startswith(("DAWAGHAR_","WA_","GEMINI_"))}
-        env.update(PYTHON_DOTENV_DISABLED="1",DAWAGHAR_DB=str(Path(temp)/"qa.sqlite3"),PORT="0",DAWAGHAR_HOST="127.0.0.1")
+        env.update(PYTHON_DOTENV_DISABLED="1",DAWAGHAR_DB=str(Path(temp)/"qa.sqlite3"),PORT="0",DAWAGHAR_HOST="127.0.0.1",
+                   DAWAGHAR_WHISPER_MODEL=str(Path(temp)/"without-optional-weights"))
         if args.cloud:
             settings=dotenv_values(ROOT/".env",encoding="utf-8-sig")
             for key in ("GEMINI_API_KEY","GEMINI_MODEL"):

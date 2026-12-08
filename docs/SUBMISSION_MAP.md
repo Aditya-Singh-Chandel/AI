@@ -1,6 +1,20 @@
 # DawaGhar submitted scope and implementation
 
-Use the technical brief (01), UI and API specification (02), architecture diagram (03), operational sequence (04) and agent flow (05) as the original design baseline. The map below records features that already existed before the December event. The [event guide](JUDGING.md) tracks the participant-guide eligibility rule, new-work scope and presentation materials.
+Use the technical brief (01), UI and API specification (02), architecture diagram (03), operational sequence (04) and agent flow (05) as the original design baseline. The [event guide](JUDGING.md) tracks the December submission and registration materials.
+
+## Current implementation
+
+| Task | Entry point | Evidence to check |
+|---|---|---|
+| Discover and price a prescription | Type, scan or speak on the finder, confirm the lines, then compare pharmacies. | Each line links to its exact formulation and public options. Confirmed whole-pack costs, shop responses and trip distances have separate meanings. |
+| Verify local supply | Select **Verify live stock nearby**, open the partner inbox and reply. | Up to five eligible pharmacies within 3 km receive the enquiry. Redis delivers updates between workers. The citizen sees the reply and can ask for a 90-minute pickup hold. A field WhatsApp delivery requires an approved template, sender and consenting recipient. |
+| Find a government programme | Open **Programmes**, choose care type, age band and existing cover, then submit a question. | Filtered bilingual source passages link to the responsible programme. The medicine comparison identifies exact essential-list entries and ingredient-only leads. |
+| Check a strip | In the trip results, open the strip checker and confirm the printed pack after reading the photo. | Each prescription line displays its comparison. Hindi or English playback uses the device voice. |
+| Publish inventory | Use the invited partner desk to review a shelf card or purchase invoice, set the shop discount and publish a revision. | Invoice quantities and purchase prices require a separate current count and sale price. |
+| Inspect district coverage | Open **District stock reports** for the statewide map, a district and any reported tehsil. | Aggregates identify responding facilities and sold-out reports. The live directory depends on participating operators. |
+| Deployment | FastAPI, React PWA, native Android, LangGraph, PostgreSQL and Redis with downloadable public indexes. | Local Whisper and private S3-compatible temporary review storage are configurable. Production Meta, public hosting and enrolled pharmacies require operator setup. [Setup](../README.md) |
+
+## Historical submission snapshot
 
 | Submitted commitment | Current entry point and behavior | Gap or deliberate change |
 |---|---|---|
