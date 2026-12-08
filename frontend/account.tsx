@@ -13,6 +13,7 @@ export function sessionChanged(){
 export function SignIn({t,success}:{t:T;success:(p:Profile)=>void}){
   const [register,setRegister]=useState(false),[busy,setBusy]=useState(false);
   const messages={
+    missingLogin:t("Enter your email address or account ID.","अपना ईमेल पता या खाता आईडी लिखें।"),
     email:t("Enter a complete email address, such as name@example.com.","पूरा ईमेल पता लिखें, जैसे name@example.com।"),
     username:t("Use 3–48 letters, digits, dots, underscores or hyphens for an account ID.","खाता आईडी में 3–48 अंग्रेज़ी अक्षर, अंक, डॉट, अंडरस्कोर या हाइफ़न लिखें।"),
     password:t("Enter a password with 8–128 characters.","8 से 128 वर्णों का पासवर्ड लिखें।"),
@@ -22,12 +23,23 @@ export function SignIn({t,success}:{t:T;success:(p:Profile)=>void}){
     service:t("The account service is temporarily unavailable. Please try again shortly.","खाता सेवा अभी उपलब्ध नहीं है। थोड़ी देर में फिर कोशिश करें।")
   };
   const [issue,setIssue]=useState<keyof typeof messages|null>(null);
-  const errorId=useId(),invalidLogin=issue==="email"||issue==="username"||issue==="unavailable";
+  const errorId=useId(),invalidLogin=issue==="missingLogin"||issue==="email"||issue==="username"||issue==="unavailable";
   async function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();if(busy)return;
     const fields=new FormData(e.currentTarget);
     const username=String(fields.get("username")??"").trim();
     const password=String(fields.get("password")??"");
+    if(!username){
+      setIssue("missingLogin");
+      e.currentTarget.querySelector<HTMLInputElement>("[name=username]")?.focus();
+      return;
+    }
+    const passwordLength=Array.from(password).length;
+    if(passwordLength<8||passwordLength>128){
+      setIssue("password");
+      e.currentTarget.querySelector<HTMLInputElement>("[name=password]")?.focus();
+      return;
+    }
     setBusy(true);setIssue(null);
     try{
       const profile=await post<Profile>("/citizen-api/"+(register?"register":"login"),{username,password});
@@ -41,9 +53,9 @@ export function SignIn({t,success}:{t:T;success:(p:Profile)=>void}){
     }
     finally{setBusy(false);}
   }
-  return <form className="authForm" onSubmit={submit} onChange={()=>setIssue(null)}>
+  return <form className="authForm" noValidate onSubmit={submit} onChange={()=>setIssue(null)}>
     <label>{t("Email address or account ID","ईमेल पता या खाता आईडी")}<input name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} inputMode="email" aria-invalid={invalidLogin||undefined} aria-describedby={invalidLogin?errorId:undefined} required/></label>
-    <label>{t("Password (8 or more characters)","पासवर्ड (कम से कम 8 वर्ण)")}<input type="password" autoComplete={register?"new-password":"current-password"} name="password" minLength={8} maxLength={128} aria-invalid={issue==="password"||undefined} aria-describedby={issue==="password"?errorId:undefined} required/></label>
+    <label>{t("Password (8 or more characters)","पासवर्ड (कम से कम 8 वर्ण)")}<input type="password" autoComplete={register?"new-password":"current-password"} name="password" aria-invalid={issue==="password"||undefined} aria-describedby={issue==="password"?errorId:undefined} required/></label>
     <div className="buttonRow"><button className="solid" disabled={busy}>{busy?t("Please wait…","कृपया प्रतीक्षा करें…"):register?t("Create account","खाता बनाएँ"):t("Sign in","साइन इन")}</button>
       <button type="button" disabled={busy} onClick={()=>{setRegister(!register);setIssue(null);}}>{register?t("Use existing account","मौजूदा खाता इस्तेमाल करें"):t("Register","पंजीकरण")}</button></div>
     {issue&&<p id={errorId} role="alert">{messages[issue]}</p>}

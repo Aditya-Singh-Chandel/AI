@@ -6,7 +6,7 @@ const base = process.env.DAWAGHAR_URL;
 assert.match(base ?? "", /^http:\/\/127\.0\.0\.1:\d+$/);
 const browser = await chromium.launch({executablePath: process.env.BROWSER_EXE});
 try {
-  const page = await browser.newPage({viewport: {width: 360, height: 800}, serviceWorkers: "block"});
+  const page = await browser.newPage({locale: "en-US", viewport: {width: 360, height: 800}, serviceWorkers: "block"});
   const email = "care+" + randomUUID() + "@example.org";
   const password = randomUUID();
   await page.goto(base + "/account");
@@ -14,6 +14,20 @@ try {
   const id = form.getByLabel("Email address or account ID"), pass = form.getByLabel(/Password/);
   const alert = form.getByRole("alert");
   await form.getByRole("button", {name: "Register"}).click();
+  await page.getByRole("button", {name: "हिन्दी"}).click();
+  const createHindi = form.getByRole("button", {name: "खाता बनाएँ"});
+  await createHindi.click();
+  await alert.getByText(/अपना ईमेल पता/).waitFor();
+  await form.getByLabel("ईमेल पता या खाता आईडी").fill(email);
+  const passwordHindi = form.getByLabel(/पासवर्ड/);
+  for (const invalidPassword of ["", "short", "x".repeat(129)]) {
+    await passwordHindi.fill(invalidPassword);
+    await createHindi.click();
+    await alert.getByText(/8 से 128 वर्णों/).waitFor();
+    assert.ok(await passwordHindi.evaluate(field => field === document.activeElement));
+  }
+  await page.getByRole("button", {name: "English"}).click();
+  await alert.getByText(/8–128 characters/).waitFor();
   await id.fill("incomplete@");
   await pass.fill(password);
   await form.getByRole("button", {name: "Create account"}).click();
