@@ -206,7 +206,7 @@ def evidence(item, key, p, shop, row, now, reply=None):
     else:
         status = "confirmed"
     result.update(status=status,observed=row["observed"],age=age,packs=needed,pack=size,reported_packs=row["packs"],
-                  amount=price*needed if status=="confirmed" else None,price=price)
+                  amount=price*needed if status=="confirmed" else None,price=None if status=="stale" else price)
     return result
 
 

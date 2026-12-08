@@ -132,18 +132,21 @@ class IngredientStockTests(unittest.TestCase):
             self.assertEqual(state["state"], expected)
             self.assertEqual(bool(state["hold_code"]), available)
         self.assertEqual(self.basket("2060")["stores"][0]["lines"][0]["status"], "unknown")
-        for advance, line_status, shop_status in [(0, "declined", "declined"), (7201, "stale", "unconfirmed")]:
+        for advance, line_status, shop_status in [(0, "declined", "declined"), (7201, "stale", "unconfirmed"),
+                                                 (43201, "stale", "unconfirmed")]:
             with patch("time.time", return_value=time.time()+advance):
                 app.cleanup()
                 quote = self.basket("23")
                 line, = quote["stores"][0]["lines"]
-                self.assertEqual((line["status"], line["price"], quote["frontier"]), (line_status, None, []))
+                self.assertEqual((line["status"], line["price"], line["amount"], quote["frontier"]), (line_status, None, None, []))
                 nearby, = self.client.get("/citizen-api/nearby", params=params).json()
                 self.assertEqual((nearby["status"], nearby["price"]), (shop_status, None))
                 self.assertFalse(self.compare("23")["local_offers"])
-                self.assertEqual(self.basket("23",units=2)["frontier"][0]["total"], 800)
+                if advance < 43200:
+                    self.assertEqual(self.basket("23",units=2)["frontier"][0]["total"], 800)
                 if advance:
                     self.assertEqual(self.client.get("/citizen-api/ticket", headers={"X-Ticket":ticket}).status_code, 404)
+                if advance > 43200:
                     self.publish(headers, "23,10,4,4.25", revision=1)
                     self.assertEqual(self.basket("23")["frontier"][0]["total"], 425)
                     self.assertEqual(self.client.get("/citizen-api/nearby", params=params).json()[0]["price"], 425)
