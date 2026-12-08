@@ -70,20 +70,48 @@ def utility_connection(url):
         yield env
 
 
-def utility(name):
-    location = shutil.which(name)
-    if location:
-        return location
-    windows = Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "PostgreSQL/16/bin" / (name + ".exe")
-    if windows.is_file():
-        return str(windows)
-    raise ValueError("Install PostgreSQL client utilities matching the server major version.")
+def utility(name, major):
+    candidates = []
+    if location := shutil.which(name):
+        candidates.append(Path(location))
+    directories = [
+        Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "PostgreSQL" / str(major) / "bin",
+        Path(f"/usr/lib/postgresql/{major}/bin"), Path(f"/usr/pgsql-{major}/bin"),
+        Path(f"/opt/homebrew/opt/postgresql@{major}/bin"), Path(f"/usr/local/opt/postgresql@{major}/bin"),
+    ]
+    candidates.extend(directory / (name + (".exe" if os.name == "nt" else "")) for directory in directories)
+    for path in candidates:
+        if path.is_file():
+            version = subprocess.check_output([str(path), "--version"], text=True)
+            if re.search(rf"PostgreSQL\) {major}(?:\.|\s|$)", version):
+                return str(path)
+    raise ValueError(f"Install PostgreSQL {major} client tools. {name} must match the Docker server's major version.")
 
 
 def relations(db):
     return db.execute("""SELECT n.nspname,c.relname,c.relkind::text FROM pg_class c
         JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=ANY(%s)
         AND c.relkind IN ('r','p','S') ORDER BY 1,2""", (list(SCHEMAS),)).fetchall()
+
+
+def extension_locations(db):
+    return dict(db.execute("""SELECT e.extname,n.nspname FROM pg_catalog.pg_extension e
+        JOIN pg_catalog.pg_namespace n ON n.oid=e.extnamespace WHERE e.extname IN ('vector','pg_trgm')"""))
+
+
+def align_extensions(destination, source_locations, installed):
+    moves = [(name, schema) for name, schema in source_locations.items() if installed.get(name) != schema]
+    if not moves:
+        return
+    # The archive uses schema-qualified vector types, operators and index operator classes.
+    # Only the new dedicated database's provisioning role may relocate these extensions.
+    password = (PRIVATE / "admin-password").read_text(encoding="ascii").strip()
+    with psycopg.connect(destination, user="postgres", password=password) as db:
+        for name, schema in moves:
+            identifier = sql.Identifier(schema)
+            db.execute(sql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(identifier))
+            db.execute(sql.SQL("ALTER EXTENSION {} SET SCHEMA {}").format(sql.Identifier(name), identifier))
+            db.execute(sql.SQL("GRANT USAGE ON SCHEMA {} TO dawaghar_app").format(identifier))
 
 
 def fingerprint(url):
@@ -139,17 +167,23 @@ def migrate(source, destination, docker_url, original):
     with psycopg.connect(destination) as db:
         if relations(db):
             raise ValueError("The Docker destination already contains DawaGhar tables. A fresh volume is required for a copy.")
+        installed = extension_locations(db)
+        major = db.info.server_version // 10000
     with psycopg.connect(source) as db:
         if not db.execute("SELECT to_regclass('dawaghar.schema_versions')").fetchone()[0]:
             raise ValueError("The source does not contain a DawaGhar PostgreSQL installation.")
+        if db.info.server_version // 10000 > major:
+            raise ValueError("Use a Docker PostgreSQL major version at least as new as the source database.")
+        source_locations = extension_locations(db)
+    dump, restore = utility("pg_dump", major), utility("pg_restore", major)
+    align_extensions(destination, source_locations, installed)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     folder = PRIVATE / ("migration-" + stamp)
     folder.mkdir(mode=0o700)
     archive = folder / "dawaghar.dump"
     with utility_connection(source) as env:
-        subprocess.run([utility("pg_dump"), "-Fc", "--no-owner", "--no-privileges", "--lock-wait-timeout=15s",
+        subprocess.run([dump, "-Fc", "--no-owner", "--no-privileges", "--lock-wait-timeout=15s",
                         "-n", SCHEMAS[0], "-n", SCHEMAS[1], "-f", str(archive)], env=env, check=True)
-    restore = utility("pg_restore")
     listing = subprocess.check_output([restore, "--list", str(archive)])
     # The image provisions the two schemas and their extensions with the required owners.
     skip = rb"^\d+; \d+ \d+ SCHEMA - (?:dawaghar|dawaghar_public) "

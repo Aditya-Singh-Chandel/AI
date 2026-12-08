@@ -16,6 +16,8 @@ An open prescription tab and a direct visit to `/records` follow the same sign-o
 
 The optional Docker PostgreSQL service persists DawaGhar on a named volume. A PostgreSQL-to-Docker move copies only the two DawaGhar schemas during a planned pause in writes. The operator changes the private connection settings after row contents and sequence positions agree. A failed copy keeps the previous connection active.
 
+Existing vector columns and spelling indexes also survive when the source installed pgvector or pg_trgm in the default public schema or a dedicated extension schema. The empty Docker destination prepares the corresponding extension namespace before restoring dependent objects.
+
 On a pgvector installation, scheme questions and medicine-guide questions search stored bilingual public passages. The named ingredient, applicable age range, care setting and programme criteria govern which passages can answer. Results keep their source and the same evidence threshold in English and Hindi. Empty, unsupported and unrelated queries keep their existing outcomes. Enabling the extension again preserves private records, existing vectors and catalogue editions. SQLite and plain PostgreSQL keep local retrieval available.
 
 Verification covers both languages, narrow screens, invalid inputs, guest and signed-in paths, durable data, distinct live and sample results, and both database engines.

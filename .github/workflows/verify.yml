@@ -21,7 +21,7 @@ jobs:
           key: handwriting-papers-${{ hashFiles('handwriting_check.py', 'benchmarks/handwriting-reference.json') }}
       - run: npm ci
       - run: npx playwright-core install --with-deps chromium
-      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-hin fonts-noto-core postgresql-client
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-hin fonts-noto-core postgresql-client-16
       - run: python tests/verify.py
       - run: git diff --exit-code -- web/trip.js web/finder.js
       - run: python tests/verify_deployment.py

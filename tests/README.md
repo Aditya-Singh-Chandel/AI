@@ -1,6 +1,6 @@
 # DawaGhar release verification
 
-`python tests/verify_docker_database.py` creates a disposable Docker project and runs the PostgreSQL-to-Docker migration with synthetic private records. It checks the preserved connection backup, file bytes, Hindi text, sequence positions, a restricted runtime role and isolation from unrelated schemas. The test requires Docker Compose and PostgreSQL 16 or newer client tools. The public-reference verifier also covers native pgvector medicine and scheme retrieval with age filters.
+`python tests/verify_docker_database.py` creates a disposable Docker project and runs the PostgreSQL-to-Docker migration with synthetic private records. It checks the preserved connection backup, file bytes, Hindi text, sequence positions, a restricted runtime role and isolation from unrelated schemas. The test requires Docker Compose and client tools matching PostgreSQL 16. The public-reference verifier also covers native pgvector medicine and scheme retrieval with age filters.
 
 ## Run from the repository root
 

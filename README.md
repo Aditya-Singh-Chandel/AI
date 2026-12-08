@@ -87,7 +87,7 @@ To move an existing PostgreSQL installation into Docker, start Docker Desktop an
 .\start.ps1
 ```
 
-The database persists in the `dawaghar-postgres16` volume and restarts with Docker. The regular application login has no PostgreSQL administrator privileges. To run the app and Redis in Docker as well, use `docker compose -f compose.yaml -f compose.postgres.yaml up --build -d --wait`. Password files and the dated migration archive stay under the ignored `.local/postgres/` directory. Its `previous.env` restores the connection settings used before the copy. Reconcile any subsequent writes before rolling back.
+The database persists in the `dawaghar-postgres16` volume and restarts with Docker. Existing vector columns and spelling indexes retain their extension schemas. The regular application login has no PostgreSQL administrator privileges. To run the app and Redis in Docker as well, stop the desktop server to free its port, then use `docker compose -f compose.yaml -f compose.postgres.yaml up --build -d --wait`. Password files and the dated migration archive stay under the ignored `.local/postgres/` directory. Its `previous.env` restores the connection settings used before the copy. Reconcile any subsequent writes before rolling back.
 
 [Citizen journey and example-stock contract](docs/CITIZEN_JOURNEY.md)
 
