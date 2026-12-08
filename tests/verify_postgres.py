@@ -89,6 +89,14 @@ def main():
                 assert client.post("/citizen-api/register",json={**credentials,"username":"next-account"}).status_code==201
                 assert client.get("/citizen-api/me").json()["username"]=="next-account"
                 assert client.get("/citizen-api/records/refills").json()==[]
+                email = "citizen+two-instances@example.org"
+                login = {"username": email, "password": secrets.token_hex(18)}
+                assert client.post("/citizen-api/register", json=login).status_code == 201
+                with httpx.Client(base_url=b) as visitor:
+                    mixed_case = {**login, "username": email.upper()}
+                    assert visitor.post("/citizen-api/register", json=mixed_case).status_code == 409
+                    response = visitor.post("/citizen-api/login", json=mixed_case)
+                    assert response.status_code == 200 and response.json()["username"] == email
         print("PostgreSQL passed migration, nonempty target refusal, session and image continuity, concurrent changes, quotes, holds, telemetry and new IDs.")
     finally:
         subprocess.run(["docker","stop",name],check=True,stdout=subprocess.DEVNULL)

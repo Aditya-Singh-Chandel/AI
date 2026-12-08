@@ -32,11 +32,14 @@ export function readPlan():DraftLine[]{
     }));
   }catch{return [];}
 }
+export class HttpError extends Error {
+  constructor(readonly status:number, message:string){super(message);}
+}
 export async function json<T>(url:string,init:RequestInit={}):Promise<T>{
   const response=await fetch(url,init);
   if(!response.ok){
     const body=await response.json().catch(()=>({}));
-    throw new Error(typeof body.detail==="string"?body.detail:"HTTP "+response.status);
+    throw new HttpError(response.status,typeof body.detail==="string"?body.detail:"HTTP "+response.status);
   }
   return response.json();
 }

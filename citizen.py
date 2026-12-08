@@ -3,14 +3,18 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 from storage import postgres_url, begin_write
 import time
 from contextlib import closing
 from pathlib import Path
 
+from email_validator import EmailNotValidError, validate_email
 from fastapi import APIRouter, Cookie, Header, HTTPException, Query, Request, Response
-from pydantic import BaseModel, Field
+from fastapi.exceptions import RequestValidationError
+from fastapi.routing import APIRoute
+from pydantic import BaseModel, Field, field_validator
 from partners import account, discounted_price
 from references import PACKS, reference_by_id
 
@@ -20,8 +24,38 @@ SESSION_LIFE = 7 * 86400
 
 
 class Credentials(BaseModel):
-    username: str = Field(pattern=r"^[A-Za-z0-9_.-]{3,48}$")
+    username: str = Field(description="Email address or 3–48 character account ID")
     password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("username")
+    @classmethod
+    def normalize_login(cls, value):
+        login = value.strip()
+        if re.fullmatch(r"[A-Za-z0-9_.-]{3,48}", login):
+            return login.lower()
+        if "@" in login and len(login) <= 254:
+            try:
+                address = validate_email(login, check_deliverability=False, allow_smtputf8=False)
+                return address.ascii_email.lower()
+            except EmailNotValidError:
+                pass
+        raise ValueError("Invalid account identifier")
+
+
+class CredentialRoute(APIRoute):
+    def get_route_handler(self):
+        handler = super().get_route_handler()
+
+        async def validate(request):
+            try:
+                return await handler(request)
+            except RequestValidationError as error:
+                # Return the field to correct without including submitted credentials.
+                fields = [item["loc"][-1] for item in error.errors() if item["loc"]]
+                detail = "Invalid password" if fields == ["password"] else "Invalid account identifier"
+                raise HTTPException(422, detail, headers={"Cache-Control": "no-store"}) from None
+
+        return validate
 
 
 class SavedMedicine(BaseModel):
@@ -48,6 +82,7 @@ def token_hash(value):
 
 def routes(connect, read_photo_bytes, prepare_image):
     router = APIRouter(prefix="/citizen-api")
+    auth = APIRouter(route_class=CredentialRoute)
     if not postgres_url():
         with closing(connect()) as db:
             db.executescript("""
@@ -96,9 +131,9 @@ def routes(connect, read_photo_bytes, prepare_image):
         with closing(connect()) as db:
             return profile(db, user(db, dg_session))
 
-    @router.post("/register", status_code=201)
+    @auth.post("/register", status_code=201)
     def register(body: Credentials, request: Request, response: Response):
-        login = body.username.lower()
+        login = body.username
         if login == os.getenv("DAWAGHAR_DEMO_ID","judge").lower():
             raise HTTPException(409, "ID unavailable")
         salt = secrets.token_bytes(16)
@@ -110,9 +145,9 @@ def routes(connect, read_photo_bytes, prepare_image):
                 raise HTTPException(409, "ID unavailable")
             return begin_session(db, row[0], request, response)
 
-    @router.post("/login")
+    @auth.post("/login")
     def login(body: Credentials, request: Request, response: Response):
-        login_id = body.username.lower()
+        login_id = body.username
         with closing(connect()) as db, db:
             if login_id == os.getenv("DAWAGHAR_DEMO_ID","judge").lower():
                 secret = os.getenv("DAWAGHAR_DEMO_PASSWORD")
@@ -126,6 +161,8 @@ def routes(connect, read_photo_bytes, prepare_image):
                     raise HTTPException(401, "Incorrect credentials")
                 citizen = row["id"]
             return begin_session(db, citizen, request, response)
+
+    router.include_router(auth)
 
     @router.post("/logout")
     def logout(response: Response, dg_session: str | None=Cookie(None)):

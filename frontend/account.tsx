@@ -1,5 +1,5 @@
-import {useState, type FormEvent} from "react";
-import {json, post, money, medicineKey, visitKey, type Product, type T} from "./common";
+import {useId, useState, type FormEvent} from "react";
+import {HttpError, json, post, money, medicineKey, visitKey, type Product, type T} from "./common";
 
 export type Profile={username:string|null;demo?:boolean;medicines:(Product & {id?:number})[]};
 export function sessionChanged(){
@@ -11,22 +11,42 @@ export function sessionChanged(){
 }
 
 export function SignIn({t,success}:{t:T;success:(p:Profile)=>void}){
-  const [register,setRegister]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
+  const [register,setRegister]=useState(false),[busy,setBusy]=useState(false);
+  const messages={
+    email:t("Enter a complete email address, such as name@example.com.","पूरा ईमेल पता लिखें, जैसे name@example.com।"),
+    username:t("Use 3–48 letters, digits, dots, underscores or hyphens for an account ID.","खाता आईडी में 3–48 अंग्रेज़ी अक्षर, अंक, डॉट, अंडरस्कोर या हाइफ़न लिखें।"),
+    password:t("Enter a password with 8–128 characters.","8 से 128 वर्णों का पासवर्ड लिखें।"),
+    unavailable:t("This email or account ID is unavailable. If it belongs to you, choose “Use existing account” to sign in.","यह ईमेल या खाता आईडी उपलब्ध नहीं है। अगर यह आपका है, तो “मौजूदा खाता इस्तेमाल करें” चुनकर साइन इन करें।"),
+    credentials:t("The email or account ID and password do not match. Check both and try again.","ईमेल या खाता आईडी और पासवर्ड का मिलान नहीं हुआ। दोनों जाँचकर फिर कोशिश करें।"),
+    connection:t("Could not reach DawaGhar. Check your connection and try again.","DawaGhar से संपर्क नहीं हुआ। कनेक्शन जाँचकर फिर कोशिश करें।"),
+    service:t("The account service is temporarily unavailable. Please try again shortly.","खाता सेवा अभी उपलब्ध नहीं है। थोड़ी देर में फिर कोशिश करें।")
+  };
+  const [issue,setIssue]=useState<keyof typeof messages|null>(null);
+  const errorId=useId(),invalidLogin=issue==="email"||issue==="username"||issue==="unavailable";
   async function submit(e:FormEvent<HTMLFormElement>){
     e.preventDefault();if(busy)return;
-    setBusy(true);setNotice("");
+    const fields=new FormData(e.currentTarget);
+    const username=String(fields.get("username")??"").trim();
+    const password=String(fields.get("password")??"");
+    setBusy(true);setIssue(null);
     try{
-      const profile=await post<Profile>("/citizen-api/"+(register?"register":"login"),Object.fromEntries(new FormData(e.currentTarget)));
+      const profile=await post<Profile>("/citizen-api/"+(register?"register":"login"),{username,password});
       sessionChanged();success(profile);
-    }catch{setNotice(register?t("Choose an unused ID with 3–48 letters, digits, dots, underscores or hyphens and a password of at least 8 characters.","3–48 अक्षर, अंक, डॉट, अंडरस्कोर या हाइफ़न वाली नई आईडी और कम से कम 8 वर्णों का पासवर्ड चुनें।"):t("Could not sign in. Check your ID, password and connection.","साइन इन नहीं हुआ। आईडी, पासवर्ड और कनेक्शन जाँचें।"));}
+    }catch(error){
+      if(!(error instanceof HttpError))setIssue("connection");
+      else if(error.status===409)setIssue("unavailable");
+      else if(error.status===401)setIssue("credentials");
+      else if(error.status===422)setIssue(error.message==="Invalid password"?"password":username.includes("@")?"email":"username");
+      else setIssue("service");
+    }
     finally{setBusy(false);}
   }
-  return <form className="authForm" onSubmit={submit}>
-    <label>{t("Account ID","खाता आईडी")}<input name="username" autoComplete="username" minLength={3} maxLength={48} required/></label>
-    <label>{t("Password (8 or more characters)","पासवर्ड (कम से कम 8 वर्ण)")}<input type="password" autoComplete={register?"new-password":"current-password"} name="password" minLength={8} maxLength={128} required/></label>
+  return <form className="authForm" onSubmit={submit} onChange={()=>setIssue(null)}>
+    <label>{t("Email address or account ID","ईमेल पता या खाता आईडी")}<input name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} inputMode="email" aria-invalid={invalidLogin||undefined} aria-describedby={invalidLogin?errorId:undefined} required/></label>
+    <label>{t("Password (8 or more characters)","पासवर्ड (कम से कम 8 वर्ण)")}<input type="password" autoComplete={register?"new-password":"current-password"} name="password" minLength={8} maxLength={128} aria-invalid={issue==="password"||undefined} aria-describedby={issue==="password"?errorId:undefined} required/></label>
     <div className="buttonRow"><button className="solid" disabled={busy}>{busy?t("Please wait…","कृपया प्रतीक्षा करें…"):register?t("Create account","खाता बनाएँ"):t("Sign in","साइन इन")}</button>
-      <button type="button" disabled={busy} onClick={()=>{setRegister(!register);setNotice("");}}>{register?t("Use existing account","मौजूदा खाता इस्तेमाल करें"):t("Register","पंजीकरण")}</button></div>
-    {notice&&<p role="alert">{notice}</p>}
+      <button type="button" disabled={busy} onClick={()=>{setRegister(!register);setIssue(null);}}>{register?t("Use existing account","मौजूदा खाता इस्तेमाल करें"):t("Register","पंजीकरण")}</button></div>
+    {issue&&<p id={errorId} role="alert">{messages[issue]}</p>}
   </form>;
 }
 
