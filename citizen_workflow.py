@@ -104,7 +104,14 @@ def graph():
         ctx = runtime.context
         result = quote(ctx["db"],ctx["basket"],log=ctx["log"])
         result["public_options"] = state["options"]
-        result["next_step"] = "pickup" if result["frontier"] else "verify_stock"
+        trips = result["trips"]
+        complete = len(trips["covered"]) == len(result["items"])
+        result["next_step"] = "pickup" if complete and any(
+            option["distance_method"] != "unreachable" for option in trips["options"]) else "verify_stock"
+        for option, line in zip(result["public_options"], trips["generic_lines"]):
+            pack = line["catalogue"]
+            if pack:
+                option["pm_pack"] = {"code":pack["code"],"name":pack["name"],"pack":pack["pack"],"mrp":pack["price"]}
         return {"result":result}
     def strip(state, runtime:Runtime):
         return {"result":{"lines":matches(runtime.context["items"],state["inputs"]["observed"])}}

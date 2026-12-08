@@ -18,6 +18,27 @@ Edit `.env` and restart to change settings. Windows OCR works locally with an in
 
 For each consenting pharmacy, run `.\.pilot\Scripts\python.exe invite_partner.py` on the server. The private edit link opens its inventory and enquiry inbox. Pharmacies can separately opt in to WhatsApp on their published business number. A private desk works as soon as its profile is published.
 
+### Compare medicine and travel costs
+
+Open **Compare my pharmacy trip** at `/plan` after selecting medicines, or open `/plan?example=1` for fictional stock. Enter quantities and a UP PIN. GPS provides a more precise starting point. The comparison prices enough whole packs at each shop, includes the outward and return journeys, and shows where to pick up each medicine. Change the planning rate of ₹5/km to your expected per-kilometre cost or enter zero. For a bus or auto with fixed fares, expand the fixed-fare comparison.
+
+The lowest reported Jan Aushadhi price and the lowest published PMBI price are shown separately. Only exact matches can enter a basket with the citizen’s consent. Alternative pack sizes can be compared for the same requested number of tablets or capsules. Missing stock, unpriced medicines and medicines requiring pharmacist review are identified. With no local stock report, listed Kendras can still be compared at catalogue MRP plus estimated travel. Call before visiting.
+
+### UP road routing
+
+For private driving distances, prepare an OSRM graph on a machine with Docker, about 8 GiB of available memory and several GiB of free disk. Run the following from the repository root in PowerShell on a fresh installation. The download and graph stay in the ignored `.local` directory. For a future map update, build in a fresh directory and switch the routing service to the completed graph.
+
+```powershell
+$routeDir = (New-Item -ItemType Directory -Force .local/routing-up).FullName
+$routeImage = 'ghcr.io/project-osrm/osrm-backend@sha256:e1929ae2818226284d7ef007329098a30851c11528ab3712bc9c8d68da78278b'
+curl.exe --fail --location --retry 3 --output "$routeDir/roads.osm.pbf" https://download.openstreetmap.fr/extracts/asia/india/uttar_pradesh-latest.osm.pbf
+docker run --rm --volume "${routeDir}:/data" $routeImage osrm-extract --threads 3 -p /opt/car.lua /data/roads.osm.pbf
+docker run --rm --volume "${routeDir}:/data" $routeImage osrm-contract --threads 3 /data/roads.osrm
+docker compose -f compose.yaml -f compose.routing.yaml up -d routing
+```
+
+For the Windows app set `DAWAGHAR_OSRM_URL=http://127.0.0.1:5501` in the private `.env` and restart the app. For a containerised app include `-f compose.routing.yaml` in its Compose command. Only coordinates go to the configured router. OSRM measures the distance of the driving route in each direction. When routing is unavailable or a coordinate is outside map coverage, the planner marks a fallback of 1.3 times straight-line distance. A known disconnected road or a missing location leaves the fare unknown. The separate nearby-directory distance is a straight-line radius. [OSRM Table service](https://project-osrm.org/docs/v5.24.0/api/#table-service) · [Map attribution and licence](https://www.openstreetmap.org/copyright)
+
 ### Whisper voice search
 
 Install the multilingual CPU reader once in the same Python environment as the app. The installer verifies the pinned small model (about 485 MB). Microphone recording requires localhost or HTTPS. Citizens can also choose an audio file, transcribe up to 20 seconds and edit the names. Inference runs on your server and discards the audio after the request. Each worker handles one transcription at a time. Device speech synthesis reads the result aloud when requested.

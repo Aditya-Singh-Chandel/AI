@@ -12,6 +12,8 @@ from fastapi import APIRouter, Header, HTTPException, Query, Request
 from pydantic import BaseModel, Field, model_validator
 
 from partners import discounted_price
+from pickup_trips import catalogue_generic, comparable_pack, live_generic, shopping_options
+from trip_distances import DEFAULT_RATE
 from presentations import (alternatives, composition_match, fields, pack_size, product, related_packs,
                            scheme_matches, signature, strict_brand_peers)
 from references import AS_OF, CENTRES, DISTRICTS, PACKS, PINS, distance
@@ -48,6 +50,7 @@ class BasketRequest(BaseModel):
     latitude: float | None = Field(None,ge=-90,le=90)
     longitude: float | None = Field(None,ge=-180,le=180)
     substitutes: bool = False
+    fare_per_km: int = Field(DEFAULT_RATE, ge=0, le=100000, strict=True)
 
     @model_validator(mode="after")
     def validate_items(self):
@@ -257,6 +260,7 @@ def quote(db, body, log=True, *, sample=False):
     now = time.time()
     origin = [body.latitude,body.longitude] if body.latitude is not None else PINS.get(body.pin,{}).get("point")
     choices = []
+    generics, generic_keys = [], []
     products = {}
     stores = [] if sample else area_shops(db,body.pin,origin)
     local_brands = defaultdict(list)
@@ -270,14 +274,22 @@ def quote(db, body, log=True, *, sample=False):
             raise HTTPException(422, "Unknown or discontinued product "+item.key)
         products[item.key] = p
         keys = [item.key]
-        if body.substitutes:
-            alt = alternatives(item.key)
-            if not alt["pharmacist_review"]:
-                for other in [*alt["packs"], *local_brands.get(signature(p), ())]:
-                    candidate = other.get("reference") or other["code"]
-                    if candidate in keys or (item.whole_packs and
-                            (not pack_size(p) or pack_size(p) != pack_size(other))):
-                        continue
+        alt = alternatives(item.key)
+        packs = ([p] if item.key in PACKS else []) + alt["packs"]
+        unit_count = item.units * (pack_size(p) or 0) if item.whole_packs else 0
+        unit_option = catalogue_generic(Item(key=item.key,units=unit_count),p,packs) if 0 < unit_count <= 99999 else None
+        generics.append({"key":item.key,"pharmacist_review":alt["pharmacist_review"],
+                         "catalogue":catalogue_generic(item,p,packs),"confirmed":None,"as_written":None,
+                         "unit_option":unit_option, "unit_count":unit_count})
+        eligible = [other for other in packs if comparable_pack(item,p,other)
+                    and (other["code"]==item.key or not alt["pharmacist_review"])]
+        generic_keys.append([other["code"] for other in eligible])
+        for other in eligible:
+            products[other["code"]] = other
+        if body.substitutes and not alt["pharmacist_review"]:
+            for other in [*eligible, *local_brands.get(signature(p), ())]:
+                candidate = other.get("reference") or other["code"]
+                if candidate not in keys and comparable_pack(item,p,other):
                     products[candidate] = other
                     keys.append(candidate)
         choices.append(keys)
@@ -297,16 +309,27 @@ def quote(db, body, log=True, *, sample=False):
         else:
             stock = {}
         replies = stock_replies(db,stores,products,now)
-    for shop in stores:
+    priced_generics = [[] for _ in body.items]
+    priced_originals = [[] for _ in body.items]
+    for shop_index,shop in enumerate(stores):
         lines = []
-        for item,keys in zip(body.items,choices):
-            offers = [evidence(item,key,products[key],shop,stock.get((shop["id"],key)),now,
-                               replies.get((shop["id"],key,item.units,item.whole_packs))) for key in keys]
+        for i,(item,keys) in enumerate(zip(body.items,choices)):
+            all_offers = {k:evidence(item,k,products[k],shop,stock.get((shop["id"],k)),now,
+                                    replies.get((shop["id"],k,item.units,item.whole_packs)))
+                          for k in dict.fromkeys([*keys,*generic_keys[i]])}
+            priced_generics[i].extend((shop_index,all_offers[k]) for k in generic_keys[i]
+                                      if all_offers[k]["status"]=="confirmed")
+            if all_offers[item.key]["status"]=="confirmed":
+                priced_originals[i].append((shop_index,all_offers[item.key]))
+            offers = [all_offers[k] for k in keys]
             confirmed = [o for o in offers if o["status"]=="confirmed"]
             lines.append(min(confirmed,key=lambda o:o["amount"]) if confirmed else
                          next((o for o in offers if o["status"]=="reported"),offers[0]))
         shop.update(lines=lines,complete=all(x["status"]=="confirmed" for x in lines))
+    for i,g in enumerate(generics):
+        g["confirmed"],g["as_written"] = live_generic(priced_generics[i]),live_generic(priced_originals[i])
     plans = frontier(stores,body.items)
+    trips = shopping_options(body,stores,origin,generics,sample)
     district = district_for(body.pin)
     if log and district and not sample:
         hour = int(now//3600)
@@ -314,7 +337,7 @@ def quote(db, body, log=True, *, sample=False):
                           DO UPDATE SET count=district_searches.count+1""",[(district,hour,item.key,int(not any(
                    s["lines"][i]["status"] in ("confirmed","reported") for s in stores))) for i,item in enumerate(body.items)])
         db.execute("DELETE FROM district_searches WHERE hour<?",(hour-168,))
-    return {"source":"sample" if sample else "partners","quoted_at":now,"origin":origin,"stores":stores,"frontier":plans,
+    return {"source":"sample" if sample else "partners","quoted_at":now,"origin":origin,"stores":stores,"frontier":plans,"trips":trips,
             "optimizer_limit":8,"items":[{"key":i.key,"name":products[i.key]["name"]} for i in body.items]}
 
 
@@ -359,6 +382,10 @@ def routes(connect):
             raise HTTPException(404,"Unknown catalogue identifier")
         alt = alternatives(key)
         sig = signature(p)
+        reference_units = pack_size(p)
+        reference_packs = ([p] if key in PACKS else []) + alt["packs"]
+        price_reference = catalogue_generic(Item(key=key,units=reference_units or 1,whole_packs=not reference_units),
+                                           p,reference_packs)
         peers = cached("peers-v3-"+AS_OF,key,lambda:strict_brand_peers(key))
         offers = {}
         related = {r["product"]["code"]: r for r in related_packs(key)}
@@ -408,5 +435,5 @@ def routes(connect):
                 "release":list(sig[2]) if sig else None, "composition":p.get("composition") or p["name"],
                 "composition_source":p.get("composition_source"),"reference_mrp":p.get("reference_mrp"),"price_source":p.get("price_source"),
                 "reference_units":pack_size(p), "exact_match":composition_match(sig,sig),"related":suggestions,"edl":scheme_matches(sig,p),
-                "local_offers":local}
+                "generic_reference":price_reference,"local_offers":local}
     return router

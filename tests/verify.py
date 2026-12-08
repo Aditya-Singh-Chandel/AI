@@ -102,7 +102,7 @@ def run():
                 env["DAWAGHAR_TEST_INVITE"] = invitation.strip().split("#")[-1]
                 check("node", f"tests/browser/check-{suite}.mjs")
             del env["DAWAGHAR_TEST_INVITE"]
-            for suite in ("handwriting", "presentation", "confidence", "offline", "layout", "journey", "signout-navigation", "email-account", "records", "care-navigation", "knowledge", "prescription-lines"):
+            for suite in ("handwriting", "presentation", "confidence", "offline", "layout", "journey", "pickup-costs", "signout-navigation", "email-account", "records", "care-navigation", "knowledge", "prescription-lines"):
                 check("node", f"tests/browser/check-{suite}.mjs")
         if args.live or args.cloud or args.cloud_handwriting:
             provider_env = env.copy()

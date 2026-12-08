@@ -23,6 +23,8 @@
 !infrastructure.py
 !presentations.py
 !catalogue.py
+!pickup_trips.py
+!trip_distances.py
 !transliteration.py
 !partner_requests.py
 !district_reports.py

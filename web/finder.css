@@ -212,3 +212,23 @@
 .stripState.same_pack,.stripState.same_presentation {border-color:#19775a}
 .stripState.different {border-color:#a43b24}
 .reviewWarning {padding:.6rem .8rem;border-inline-start:4px solid #8d5428;background:#fff5df;color:#503518}
+.pickupOptions {border:1px solid #aac3ad;border-radius:14px;background:#f1f6ee;padding:clamp(14px,3vw,28px);margin:1.2rem 0;overflow-wrap:anywhere}
+.pickupOptions h3 {margin:0 0 1rem;font-size:clamp(1.35rem,3vw,1.85rem)}
+.pickupOptions h4 {margin:1rem 0 .4rem;font-size:1.1rem}
+.pickupFare {display:flex;align-items:center;flex-wrap:wrap;gap:.65rem 1.25rem}
+.pickupFare label {display:grid;gap:.25rem;font-weight:600}
+.pickupFare input {max-width:8rem}
+.pickupFare small {flex:1 1 14rem;max-width:32rem;color:#365247}
+.pickupOptions details {margin:.7rem 0}
+.pickupOptions summary {cursor:pointer;color:#164a3b;font-weight:650}
+.pickupRoute {background:white;border:1px solid #c6d6c9;border-radius:10px;padding:clamp(12px,2vw,20px);margin:.55rem 0 .85rem}
+.pickupRoute h4 {margin:0 0 .5rem}
+.pickupRoute p,.genericPrice p {margin:.35rem 0}
+.pickupCosts {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;margin:.9rem 0}
+.pickupCosts div {border-inline-start:2px solid #b9ccbe;padding-inline-start:.6rem}
+.pickupCosts dt {font-size:.88rem;color:#385247}
+.pickupCosts dd {font-weight:700;margin:.25rem 0 0;font-variant-numeric:tabular-nums}
+.pickupCosts div:last-child {border-color:#236044;color:#134732}
+.genericPrice {border-inline-start:3px solid #538459;background:#f2f6ee;padding:.7rem .9rem;margin:.8rem 0;overflow-wrap:anywhere}
+.catalogueTrips>h4 {margin-top:1.3rem}
+@media(max-width:420px){.pickupCosts{gap:.25rem}.pickupCosts div{padding-inline-start:.35rem}.pickupCosts dt{font-size:.82rem}}

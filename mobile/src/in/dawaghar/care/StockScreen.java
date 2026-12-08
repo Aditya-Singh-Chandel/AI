@@ -17,8 +17,10 @@ final class StockScreen {
     private JSONObject pins;
     private final List<JSONObject> selected = new ArrayList<>();
     private final Map<String, String> quantities = new HashMap<>();
+    private final Set<String> countUnits = new HashSet<>();
     private LinearLayout choices, basket, results, pending;
-    private EditText term, pin;
+    private EditText term, pin, fare;
+    private CheckBox generics;
     private int lookupVersion, searchVersion;
 
     private String t(String en, String hi) {
@@ -36,6 +38,7 @@ final class StockScreen {
     void start(List<String> names) {
         selected.clear();
         quantities.clear();
+        countUnits.clear();
         lookupVersion++;
         a.frame("stock", t("Find a pharmacy", "दवा की दुकान खोजें"));
         a.message(
@@ -76,6 +79,15 @@ final class StockScreen {
                         "",
                         6,
                         InputType.TYPE_CLASS_NUMBER);
+        generics = new CheckBox(a);
+        generics.setText(t("Include exact generic matches for pharmacist review",
+                "फार्मासिस्ट की जाँच के लिए सटीक जेनेरिक विकल्प जोड़ें"));
+        a.content.addView(generics);
+        generics.setOnCheckedChangeListener((button, checked) -> invalidate());
+        fare = a.input(a.content, t("Estimated return travel fare (₹ per km)",
+                "आने-जाने का अनुमानित किराया (₹ प्रति किमी)"), "5", 7,
+                InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        onEdit(fare, this::invalidate);
         Button check =
                 a.button(
                         a.content,
@@ -329,7 +341,7 @@ final class StockScreen {
             EditText qty =
                     a.input(
                             basket,
-                            p.optString("name") + " · " + t("packs to check", "जाँचने के पैक"),
+                            p.optString("name") + " · " + t("quantity to check", "जाँचने की मात्रा"),
                             quantities.getOrDefault(code, "1"),
                             5,
                             InputType.TYPE_CLASS_NUMBER);
@@ -339,12 +351,23 @@ final class StockScreen {
                         quantities.put(code, qty.getText().toString());
                         invalidate();
                     });
+            CheckBox units = new CheckBox(a);
+            units.setText(t("Count individual tablets or capsules (unchecked = whole packs)",
+                    "गोलियाँ या कैप्सूल गिनें (खाली छोड़ें = पूरे पैक)"));
+            units.setChecked(countUnits.contains(code));
+            basket.addView(units);
+            units.setOnCheckedChangeListener((button, checked) -> {
+                if (checked) countUnits.add(code);
+                else countUnits.remove(code);
+                invalidate();
+            });
             a.button(
                     basket,
                     t("Remove this pack", "यह पैक हटाएँ"),
                     () -> {
                         selected.remove(p);
                         quantities.remove(code);
+                        countUnits.remove(code);
                         invalidate();
                         drawBasket();
                     });
@@ -414,7 +437,7 @@ final class StockScreen {
                                 + t(" from PIN centre", " पिन केंद्र से");
             a.text(results, desc, 16, false);
             String phone = c.isNull("phone") ? "" : c.optString("phone");
-            if (!phone.isEmpty()) dial(phone);
+            if (!phone.isEmpty()) dial(results, phone);
         }
         if (selected.isEmpty()) return;
         LinearLayout reports = new LinearLayout(a);
@@ -445,15 +468,22 @@ final class StockScreen {
                         new JSONObject()
                                 .put("key", code)
                                 .put("units", Integer.parseInt(qty))
-                                .put("whole_packs", true));
+                                .put("whole_packs", !countUnits.contains(code)));
             }
             if (items.length() > 40) {
                 a.toast(t("Check up to 40 packs at once.", "एक बार में 40 दवाएँ जाँचें।"));
                 return;
             }
-            JSONObject request = new JSONObject().put("items", items).put("pin", postal);
-            if (origin != null)
-                request.put("latitude", origin.getDouble(0)).put("longitude", origin.getDouble(1));
+            String perKm = fare.getText().toString().trim();
+            if (!perKm.matches("[0-9]{1,4}(?:\\.[0-9]{1,2})?") ||
+                    new java.math.BigDecimal(perKm).compareTo(java.math.BigDecimal.valueOf(1000)) > 0) {
+                fare.setError(t("Enter ₹0 to ₹1,000 per km, with at most two decimal places.",
+                        "₹0 से ₹1,000 प्रति किमी भरें, अधिकतम दो दशमलव अंक।"));
+                return;
+            }
+            JSONObject request = new JSONObject().put("items", items).put("pin", postal)
+                    .put("substitutes", generics.isChecked()).put("fare_per_km",
+                            new java.math.BigDecimal(perKm).movePointRight(2).intValueExact());
             byte[] payload = request.toString().getBytes("UTF-8");
             TextView state = a.text(reports, t("Checking…", "जाँच जारी…"), 16, false);
             a.task(
@@ -481,8 +511,24 @@ final class StockScreen {
     private void showQuote(JSONObject quote, LinearLayout reports) {
         List<JSONObject> stores = Guide.rows(quote.optJSONArray("stores")),
                 meds = Guide.rows(quote.optJSONArray("items"));
+        JSONObject trips = quote.optJSONObject("trips");
+        if (trips != null) showTrips(trips, stores, meds, reports);
         for (int i = 0; i < meds.size(); i++) {
             a.text(reports, meds.get(i).optString("name"), 18, true);
+            if (trips != null) {
+                JSONObject line = trips.optJSONArray("generic_lines").optJSONObject(i);
+                JSONObject offer = line.optJSONObject("confirmed"), pack = line.optJSONObject("catalogue");
+                if (line.optBoolean("pharmacist_review"))
+                    a.text(reports, t("Ask the pharmacist before changing this pack.", "यह पैक बदलने से पहले फार्मासिस्ट से पूछें।"), 15, true);
+                if (offer != null)
+                    a.text(reports, t("Cheapest confirmed Jan Aushadhi generic", "पुष्ट स्टॉक में सबसे सस्ती जन औषधि दवा")
+                            + " · " + offer.optString("presentation") + " · " + rupees(offer.optLong("amount")) + " · "
+                            + stores.get(offer.optInt("shop")).optString("name"), 16, true);
+                if (pack != null && (!line.optBoolean("pharmacist_review") || pack.optString("code").equals(line.optString("key"))))
+                    a.text(reports, t("Lowest published Jan Aushadhi cost", "जन औषधि की न्यूनतम प्रकाशित कीमत")
+                            + " · " + pack.optString("name") + " · " + pack.optInt("packs") + " × "
+                            + rupees(pack.optLong("price")) + " = " + rupees(pack.optLong("amount")), 16, false);
+            }
             if (stores.isEmpty())
                 a.text(
                         reports,
@@ -525,7 +571,7 @@ final class StockScreen {
                 a.text(reports, desc, 16, false);
             }
         }
-        for (JSONObject plan : Guide.rows(quote.optJSONArray("frontier"))) {
+        if (trips == null) for (JSONObject plan : Guide.rows(quote.optJSONArray("frontier"))) {
             JSONArray stops = plan.optJSONArray("stops"), legs = plan.optJSONArray("legs_km");
             List<String> path = new ArrayList<>();
             for (int j = 0; j < stops.length(); j++) {
@@ -540,9 +586,70 @@ final class StockScreen {
         }
     }
 
-    private void dial(String phone) {
+    private String distanceLabel(JSONObject route) {
+        switch (route.optString("distance_method")) {
+            case "road": return t("driving distance", "सड़क की दूरी");
+            case "estimate": return t("estimated at 1.3 × straight-line distance", "सीधी दूरी के 1.3 गुना का अनुमान");
+            case "mixed": return t("some legs are estimated", "कुछ चरणों की अनुमानित दूरी");
+            case "unreachable": return t("no driving route found", "सड़क मार्ग नहीं मिला");
+            case "same_point": return t("same mapped location", "नक्शे पर एक ही स्थान");
+            default: return t("distance unknown", "दूरी अज्ञात");
+        }
+    }
+
+    private void tripAmounts(JSONObject route, LinearLayout view) {
+        String cost = t("Medicines", "दवाएँ") + " " + rupees(route.optLong("medicines"));
+        if (route.isNull("total")) cost += " · " + t("Travel cost unknown", "यात्रा खर्च अज्ञात");
+        else cost += " + " + t("return travel", "आना-जाना") + " " + rupees(route.optLong("travel")) + " = " + rupees(route.optLong("total"));
+        a.text(view, cost, 17, true);
+        String distance = route.isNull("distance_m") ? "" : String.format(Locale.US, "%.2f km", route.optLong("distance_m") / 1000.0) + " · ";
+        a.text(view, distance + distanceLabel(route), 15, false);
+    }
+
+    private void excluded(JSONArray included, List<JSONObject> meds, LinearLayout view) {
+        Set<Integer> covered = new HashSet<>();
+        for (int j = 0; j < included.length(); j++) covered.add(included.optInt(j));
+        List<String> missing = new ArrayList<>();
+        for (int j = 0; j < meds.size(); j++) if (!covered.contains(j)) missing.add(meds.get(j).optString("name"));
+        if (!missing.isEmpty()) a.text(view, t("Outside this total", "इस कुल खर्च से बाहर") + " · " + android.text.TextUtils.join(", ", missing), 16, true);
+    }
+
+    private void showTrips(JSONObject trips, List<JSONObject> stores, List<JSONObject> meds, LinearLayout view) {
+        List<JSONObject> options = Guide.rows(trips.optJSONArray("options")), counters = Guide.rows(trips.optJSONArray("counters"));
+        if (options.isEmpty() && counters.isEmpty()) return;
+        a.text(view, t("Medicines and round-trip cost", "दवा और आने-जाने का खर्च"), 21, true);
+        a.text(view, t("From the PIN centre and back", "पिन केंद्र से जाकर वापस") + " · " + rupees(trips.optInt("rate")) + "/km", 15, false);
+        if (!options.isEmpty()) {
+            a.text(view, t("Pharmacy trips in estimated cost order", "अनुमानित खर्च के क्रम में दुकानों की यात्राएँ"), 17, true);
+            excluded(trips.optJSONArray("covered"), meds, view);
+        }
+        for (JSONObject route : options.subList(0, Math.min(3, options.size()))) {
+            tripAmounts(route, view);
+            JSONArray stops = route.optJSONArray("stops"), allocation = route.optJSONArray("allocation");
+            for (int j = 0; j < stops.length(); j++) {
+                int stop = stops.optInt(j);
+                JSONObject shop = stores.get(stop);
+                a.text(view, (j + 1) + ". " + shop.optString("name") + " · " + shop.optString("address"), 16, true);
+                for (int i = 0; i < meds.size(); i++) if (allocation.optInt(i, -1) == stop) {
+                    JSONObject line = shop.optJSONArray("lines").optJSONObject(i);
+                    a.text(view, line.optString("presentation") + " · " + line.optInt("packs") + " × " + rupees(line.optLong("price")), 15, false);
+                }
+            }
+        }
+        if (!counters.isEmpty()) {
+            a.text(view, t("Jan Aushadhi catalogue estimates. Call to confirm stock.", "जन औषधि सूची के अनुमान। स्टॉक के लिए फ़ोन करें।"), 18, true);
+            excluded(trips.optJSONArray("catalogue_lines"), meds, view);
+        }
+        for (JSONObject centre : counters) {
+            a.text(view, centre.optString("code") + " · " + centre.optString("address"), 16, true);
+            tripAmounts(centre, view);
+            if (!centre.isNull("phone")) dial(view, centre.optString("phone"));
+        }
+    }
+
+    private void dial(LinearLayout view, String phone) {
         a.button(
-                results,
+                view,
                 t("Call ", "फ़ोन करें ") + phone,
                 () -> {
                     try {

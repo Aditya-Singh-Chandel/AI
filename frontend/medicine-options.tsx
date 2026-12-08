@@ -1,5 +1,6 @@
 import {useEffect,useState} from "react";
 import {identity,json,money,type Product,type T} from "./common";
+import type {CatalogueGeneric} from "./pickup-options";
 
 type Ingredient={salt:string;amount:string;unit:string};
 type Match={kind:string;score:number;out_of:number;components:Ingredient[]};
@@ -7,10 +8,10 @@ type Offer={product:Product;price:number;units:number;shop:string;pin:string;pho
 type Detail={components:Ingredient[];composition:string;composition_source:string|null;matched:boolean;pharmacist_review:boolean;
   exact_match:Match|null;packs:Product[];brands:Product[];related:(Match&{product:Product;offer:Offer|null})[];
   edl:{row:number;name:string;form:string;strength:string;exact:boolean}[];local_offers:Offer[];
-  reference_mrp:number|null;reference_units:number|null;price_source:string|null;as_of:string};
+  reference_mrp:number|null;reference_units:number|null;generic_reference:CatalogueGeneric|null;price_source:string|null;as_of:string};
 const packPrice=(p:Product)=>p.mrp!=null?money(p.mrp)+" / "+p.pack:p.pack;
 
-export function MedicineOptions({p,pin,t,choose}:{p:Product;pin:string;t:T;choose?:(p:Product)=>void}){
+export function MedicineOptions({p,pin,t,choose,compareGeneric}:{p:Product;pin:string;t:T;choose?:(p:Product)=>void;compareGeneric?:(units:number|null)=>void}){
   const key=identity(p);
   const [result,setResult]=useState<Detail|null>(null),[failed,setFailed]=useState(false),[retry,setRetry]=useState(0);
   useEffect(()=>{
@@ -48,6 +49,11 @@ export function MedicineOptions({p,pin,t,choose}:{p:Product;pin:string;t:T;choos
     {d.composition_source&&<a href={d.composition_source} target="_blank" rel="noreferrer">{t("Verified formulation · NPPA","सत्यापित संयोजन · एनपीपीए")} ↗</a>}
     {d.pharmacist_review&&<p className="emptyNotice">{t("Pharmacist review required before any brand or formulation change.","ब्रांड या रूप बदलने से पहले फार्मासिस्ट की जाँच आवश्यक है।")}</p>}
     {!d.matched&&<p>{t("The available record is insufficient to verify a complete ingredient, strength and release match. Show the printed composition to a pharmacist.","पूरे संयोजन, शक्ति और रिलीज़ के मिलान के लिए रिकॉर्ड अधूरा है। पैक पर लिखा संयोजन फार्मासिस्ट को दिखाएँ।")}</p>}
+    {d.generic_reference&&(!d.pharmacist_review||d.generic_reference.code===key)&&<div className="genericPrice">
+      <strong>{t("Lowest published Jan Aushadhi cost","जन औषधि की न्यूनतम प्रकाशित कीमत")} · {money(d.generic_reference.amount)}</strong>
+      <p>{d.reference_units?d.reference_units+" "+t("units requested","इकाइयाँ चाहिए"):t("One original pack","एक मूल पैक")} · {d.generic_reference.packs} × {money(d.generic_reference.price)} / {d.generic_reference.pack}</p>
+      <p>{d.generic_reference.name} · #{d.generic_reference.code}. {t("Confirm stock with the pharmacy.","स्टॉक की पुष्टि दुकान से करें।")}</p>
+      {compareGeneric&&<button onClick={()=>compareGeneric(d.reference_units)}>{t("Compare generic prices and travel","जेनेरिक कीमत और यात्रा खर्च देखें")} →</button>}</div>}
     {d.matched&&<><h3>{t("Generic and brand options","जेनेरिक और ब्रांड विकल्प")}</h3>
       {exact.length>0?<><p>{t("Catalogue match","सूची मिलान")} <b>5/5</b> · {t("Salts, strengths, units, form and listed release agree.","सॉल्ट, शक्ति, इकाई, रूप और सूची में दर्ज रिलीज़ समान हैं।")}</p>
         <ul className="optionList">{exact.slice(0,3).map(card)}</ul></>:<p>{t("No other exact pack found in this catalogue.","इस सूची में कोई दूसरा सटीक पैक नहीं मिला।")}</p>}

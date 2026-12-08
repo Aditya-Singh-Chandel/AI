@@ -1,5 +1,13 @@
 # Citizen journey and deployment contract
 
+A confirmed medicine and quantity show the lowest published Jan Aushadhi cost for enough comparable whole packs and, separately, the lowest fresh pharmacy price for that generic. A price difference uses equal requested quantities. Exact ingredients, strength, units, form and release are required. A different strength or an uncertain salt label stays in pharmacist review. A visitor chooses whether an exact generic can enter their basket.
+
+The trip results compare the cost of the medicines, travel and the combined return trip. They show the start location, each pharmacy in visit order, the distance of each leg including the return, and the medicines to collect at each counter. The visitor can change the estimated fare or choose zero travel cost. Road routing uses available OpenStreetMap roads. If road routing is unavailable, the app labels its distance estimate and fare assumption. Missing locations and unpriced or unavailable lines stay visible. A larger search identifies when only a selection of routes was compared.
+
+If live stock is unknown, citizens can still compare a Jan Aushadhi catalogue estimate and travel to listed public counters, with the address and contact to confirm stock. These estimates remain separate from confirmed pickup offers and from the explicitly fictional sample. English, Hindi and the Android stock screen use the same amounts and source labels.
+
+The narrow-screen Hindi example shows the medicine, travel and combined amounts at the selected fare. [Hindi trip comparison](screenshots/pickup-costs-hi.png)
+
 The finder opens in English or Hindi. A visitor can type, speak or scan several medicine names, inspect the exact pack and quantity, enter a six-digit UP PIN and compare shops without signing in. A visible progress indicator identifies the current step. Editing a pack, quantity, PIN or stock source invalidates the previous quote. Unresolved lines stay visible. Each result explains stock coverage, cost and the next action. Genuine partner reports and listed public centres can provide contact or map details even when stock is unknown.
 
 The visitor can explicitly try fictional participating pharmacies at a known UP PIN. These results identify their source throughout the comparison and any downloaded summary. They cannot create a real reservation, direct a patient to a fictional address or affect district reporting. Unknown PINs get a correction or district lookup. The same basket can return to live availability.

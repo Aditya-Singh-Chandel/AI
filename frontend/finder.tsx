@@ -123,7 +123,7 @@ function PhotoSearch({t,close,use,onVerified}:{t:T;close:()=>void;use:(lines:str
   </Modal>;
 }
 
-function Availability({product,t,lines,choose}:{product:Product;t:T;lines:string[];choose?:(p:Product)=>void}){
+function Availability({product,t,lines,choose,compareGeneric}:{product:Product;t:T;lines:string[];choose?:(p:Product)=>void;compareGeneric?:(units:number|null,pin:string)=>void}){
   const [origin,setOrigin]=useState<{latitude:string;longitude:string}|null>(null),[locationMessage,setLocationMessage]=useState("");
   const [pin,setPin]=useState(""), [checkedPin,setCheckedPin]=useState(""), [shops,setShops]=useState<Shop[]|null>(null);
   const [busy,setBusy]=useState(false), [failed,setFailed]=useState(false);
@@ -134,7 +134,7 @@ function Availability({product,t,lines,choose}:{product:Product;t:T;lines:string
     catch{if(version.current===seq)setFailed(true);}finally{if(version.current===seq)setBusy(false);}
   }
   const comparable=Boolean(identity(product))&&!product.retired&&!product.reference?.startsWith("rx:");
-  return <>{comparable&&<MedicineOptions p={product} t={t} pin={checkedPin} choose={choose}/>}<div className="availability"><form onSubmit={check}><label>{t("Where do you need it?","दवा कहाँ चाहिए?")}<input aria-label={t("Area PIN code","क्षेत्र का पिन कोड")} placeholder={t("6-digit PIN code","6 अंकों का पिन कोड")} required pattern="[1-9][0-9]{5}" maxLength={6} inputMode="numeric" value={pin} onChange={e=>{version.current++;setPin(e.target.value);setOrigin(null);setLocationMessage("");setCheckedPin("");setShops(null);setBusy(false);setFailed(false);}}/></label><button className="solid" disabled={busy}>{busy?t("Checking pharmacies…","दुकानें जाँच रहे हैं…"):t("Check pharmacies","दुकानें देखें")}</button></form>
+  return <>{comparable&&<MedicineOptions p={product} t={t} pin={checkedPin} choose={choose} compareGeneric={compareGeneric?units=>compareGeneric(units,checkedPin):undefined}/>}<div className="availability"><form onSubmit={check}><label>{t("Where do you need it?","दवा कहाँ चाहिए?")}<input aria-label={t("Area PIN code","क्षेत्र का पिन कोड")} placeholder={t("6-digit PIN code","6 अंकों का पिन कोड")} required pattern="[1-9][0-9]{5}" maxLength={6} inputMode="numeric" value={pin} onChange={e=>{version.current++;setPin(e.target.value);setOrigin(null);setLocationMessage("");setCheckedPin("");setShops(null);setBusy(false);setFailed(false);}}/></label><button className="solid" disabled={busy}>{busy?t("Checking pharmacies…","दुकानें जाँच रहे हैं…"):t("Check pharmacies","दुकानें देखें")}</button></form>
     <div aria-live="polite">{failed&&<p>{t("Could not check stock. Please try again.","स्टॉक की जाँच नहीं हुई। फिर प्रयास करें।")}</p>}
     {shops && (shops.length ? shops.map(s=><article key={s.id}><strong>{s.name}</strong><p>{s.address} · {s.pin}{s.km!=null&&" · "+s.km+" km"}{s.sample && " · "+t("Sample pharmacy","काल्पनिक दुकान")}</p>
       <p>{s.status==="available"?t("Reported available","उपलब्ध बताया गया")+(s.price==null?" · "+t("ask for price","कीमत पूछें"):" · ₹"+(s.price/100).toLocaleString("en-IN")+t(" per pack"," प्रति पैक")):s.status==="sold_out"?t("Reported sold out","स्टॉक समाप्त बताया गया"):s.status==="declined"?t("Pharmacy cannot supply this pack","दुकान यह पैक नहीं दे सकती"):t("Call to confirm stock and price","स्टॉक और कीमत की पुष्टि के लिए फ़ोन करें")}</p>
@@ -312,17 +312,19 @@ function Finder(){
       setMedicines(next);
     }catch{setSaveStatus("failed");}
   }
-  function plan(p?:Product){
+  function plan(p?:Product,genericUnits?:number|null,pin=""){
+    const quantity=String(genericUnits||1),whole=!genericUnits;
     if(rxLines.length&&(!p||activeLine>=0)){
       const prior=readPlan();
       savePlan(rxLines.map((text,i)=>{
         const line=prior[i]?.text===text?prior[i]:{text};
         if(!p||activeLine!==i||line.product&&identity(line.product)===identity(p))return line;
-        return {text,product:p,quantity:"1",whole:true};
+        return {text,product:p,quantity,whole};
       }));
     }
-    else if(p){const prior=readPlan().filter(l=>l.text.trim());if(!prior.some(l=>l.product&&identity(l.product)===identity(p)))prior.push({text:p.name,product:p,quantity:"1",whole:true});savePlan(prior);}
-    location.assign("/plan");
+    else if(p){const prior=readPlan().filter(l=>l.text.trim());if(!prior.some(l=>l.product&&identity(l.product)===identity(p)))prior.push({text:p.name,product:p,quantity,whole});savePlan(prior);}
+    const query=new URLSearchParams();if(genericUnits!==undefined)query.set("generics","1");if(pin)query.set("pin",pin);
+    location.assign("/plan"+(query.size?"?"+query:""));
   }
   const [guideMedicine,setGuideMedicine]=useState("");
   useEffect(()=>{
@@ -382,7 +384,7 @@ function Finder(){
         saveStatus&&saveStatus.scope===account?.session_scope&&saveStatus.key===medicineKey(selected)&&
         <p role="status">{t("Saved to your account.","आपके खाते में सहेजा गया।")}</p>}
       <Speak text={selected.name+" "+(selected.composition||"")} t={t}/>
-      <Availability key={medicineKey(selected)} product={selected} t={t} lines={askLines} choose={choose}/></section>:
+      <Availability key={medicineKey(selected)} product={selected} t={t} lines={askLines} choose={choose} compareGeneric={(units,pin)=>plan(selected,units,pin)}/></section>:
     query.trim() && <section className="finderPanel"><h2 ref={resultsHeading} tabIndex={-1}>{t("Search results","खोज परिणाम")}</h2>
       {!products.length&&!loadError?<p>{t("Loading catalogue…","सूची लोड हो रही है…")}</p>:<>
       {!lookupReady&&normalized&&<p role="status">{t("Searching medicine names…","दवाओं के नाम खोज रहे हैं…")}</p>}

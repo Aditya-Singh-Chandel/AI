@@ -12,7 +12,7 @@ COPY references.py citizen.py app.py partners.py messaging.py reviews.py invite_
 COPY data ./data
 COPY storage.py postgres_schema.sql migrate_storage.py sample_pharmacies.py ./
 COPY patient_records.py rx_lines.py medicine_knowledge.py knowledge_vectors.py ./
-COPY citizen_workflow.py speech_input.py public_catalogue.py review_objects.py ./
+COPY citizen_workflow.py speech_input.py public_catalogue.py review_objects.py pickup_trips.py trip_distances.py ./
 COPY samples ./samples
 COPY web ./web
 USER app
