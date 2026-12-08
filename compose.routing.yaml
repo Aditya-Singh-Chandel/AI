@@ -1,9 +1,9 @@
 services:
   routing:
     image: ghcr.io/project-osrm/osrm-backend@sha256:e1929ae2818226284d7ef007329098a30851c11528ab3712bc9c8d68da78278b
-    command: ["osrm-routed", "--algorithm", "ch", "--threads", "2", "/data/roads.osrm"]
+    command: ["osrm-routed", "--algorithm", "ch", "--threads", "2", "--verbosity", "ERROR", "/data/roads.osrm"]
     ports:
-      - "127.0.0.1:5501:5000"
+      - "127.0.0.1:${DAWAGHAR_ROUTING_PORT:-5501}:5000"
     volumes:
       - ./.local/routing-up:/data:ro
     restart: unless-stopped

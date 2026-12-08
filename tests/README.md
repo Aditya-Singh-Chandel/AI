@@ -1,5 +1,7 @@
 # DawaGhar release verification
 
+`python tests/verify_routing.py` starts the shipping OSRM service on a disposable three-street map. It checks that a one-way street produces different outward and return distances and that a successful lookup leaves no location in the routing access log.
+
 `python tests/verify_docker_database.py` creates a disposable Docker project and runs the PostgreSQL-to-Docker migration with synthetic private records. It checks the preserved connection backup, file bytes, Hindi text, sequence positions, a restricted runtime role and isolation from unrelated schemas. The test requires Docker Compose and client tools matching PostgreSQL 16. The public-reference verifier also covers native pgvector medicine and scheme retrieval with age filters.
 
 ## Run from the repository root
