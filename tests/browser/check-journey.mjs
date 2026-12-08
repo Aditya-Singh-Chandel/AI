@@ -69,6 +69,10 @@ try {
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),path);
   }
   assert.deepEqual(errors,[]);
+  await page.goto(base+"/partners.html");
+  await page.locator("#publicLink").click();
+  assert.equal(page.url(),base+"/");
+  await page.locator("#medicineQuery").waitFor();
   console.log("Passed guest pharmacy comparison, bilingual illness navigation and private refill journey.");
 } finally {
   await browser.close();

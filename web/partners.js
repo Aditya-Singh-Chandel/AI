@@ -21,7 +21,7 @@ function options(){return catalog.map(c=>'<option value="'+c.id+'">'+text(medici
 function notice(msg){$("feedback").textContent=msg;}
 function render(){
   document.documentElement.lang=hi?"hi":"en";$("language").textContent=hi?"English":"हिन्दी";
-  $("publicLink").textContent=tr("Public catalogue","सार्वजनिक सूची");
+  $("publicLink").textContent=tr("Citizen medicine finder","नागरिक दवा खोज");
   $("area").textContent=tr("Uttar Pradesh / Pharmacy network","उत्तर प्रदेश / दवा दुकानें");
   $("title").textContent=token?tr("Pharmacy inventory desk","दवा दुकान स्टॉक डेस्क"):tr("Find partner stock","सहभागी दुकानों में दवा खोजें");
   $("intro").textContent=token?tr("Publish your shop details and confirm the stock on your shelf.","दुकान का विवरण प्रकाशित करें और उपलब्ध स्टॉक की पुष्टि करें।"):tr("Search participating pharmacies by PIN code. Prices and availability come from each shop's latest report.","पिन कोड से सहभागी दुकानें खोजें। कीमत और उपलब्धता दुकान की नवीनतम रिपोर्ट से आती है।");

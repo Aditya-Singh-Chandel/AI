@@ -24,10 +24,14 @@ async function offlineDirectory(url){
   const nearby=exact.length<3?places.filter(c=>c.pin!==key&&(origin?c.km!=null:c.district===district)).sort(ranked).slice(0,3):[];
   return Response.json({pin:key,district,same_pin:exact.length,origin,known:!!(exact.length||pins[key]),as_of:"2026-12-08",centres:[...exact.sort(ranked),...nearby]});
 }
-const cacheName="dawaghar-public-v13";
-const publicFiles=["/style.css","/finder.css","/manifest.webmanifest","/icon192.png","/icon512.png","/pmbjp.json","/offline.html","/index.html","/finder.js","/leaflet.css","/up-edl.json","/directory-data/up-pins","/directory-data/up-centres","/directory-data/districts"];
+const cacheName="dawaghar-public-v14";
+const publicFiles=["/style.css","/finder.css?v=14","/manifest.webmanifest","/icon192.png","/icon512.png","/pmbjp.json","/offline.html","/index.html","/finder.js?v=14","/leaflet.css","/up-edl.json","/directory-data/up-pins","/directory-data/up-centres","/directory-data/districts"];
 publicFiles.push("/medicine-knowledge.json","/knowledge-embeddings.json","/pharmacy-counter.webp");
-self.addEventListener("install",event=>event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(publicFiles))));
+self.addEventListener("install",event=>event.waitUntil((async()=>{
+  const cache=await caches.open(cacheName);
+  await cache.addAll(publicFiles.map(path=>new Request(path,{cache:"reload"})));
+  await self.skipWaiting();
+})()));
 self.addEventListener("activate",event=>event.waitUntil((async()=>{
   for(const name of await caches.keys()){
     if(name.startsWith("dawaghar-public-") && name!==cacheName)await caches.delete(name);
@@ -44,7 +48,7 @@ self.addEventListener("fetch",event=>{
     event.respondWith(fetch(event.request).catch(()=>caches.match("/directory-data/districts")));
   }else if(/^\/citizen-api\/(directory|districts)\//.test(url.pathname)){
     event.respondWith(fetch(event.request).catch(()=>offlineDirectory(url)));
-  }else if(publicFiles.includes(url.pathname)){
-    event.respondWith(caches.match(event.request).then(cached=>cached||fetch(event.request)));
+  }else if(publicFiles.includes(url.pathname+url.search)){
+    event.respondWith(caches.open(cacheName).then(cache=>cache.match(event.request)).then(cached=>cached||fetch(event.request)));
   }
 });
