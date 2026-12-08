@@ -71,20 +71,23 @@ def utility_connection(url):
 
 
 def utility(name, major):
-    candidates = []
-    if location := shutil.which(name):
-        candidates.append(Path(location))
+    candidates = [Path(location) for directory in os.get_exec_path()
+                  if (location := shutil.which(name, path=directory))]
     directories = [
         Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "PostgreSQL" / str(major) / "bin",
         Path(f"/usr/lib/postgresql/{major}/bin"), Path(f"/usr/pgsql-{major}/bin"),
         Path(f"/opt/homebrew/opt/postgresql@{major}/bin"), Path(f"/usr/local/opt/postgresql@{major}/bin"),
     ]
     candidates.extend(directory / (name + (".exe" if os.name == "nt" else "")) for directory in directories)
-    for path in candidates:
-        if path.is_file():
-            version = subprocess.check_output([str(path), "--version"], text=True)
-            if re.search(rf"PostgreSQL\) {major}(?:\.|\s|$)", version):
-                return str(path)
+    for path in dict.fromkeys(candidates):
+        if not path.is_file():
+            continue
+        try:
+            version = subprocess.check_output([str(path), "--version"], text=True, timeout=5)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if re.search(rf"PostgreSQL\) {major}(?:\.|\s|$)", version):
+            return str(path)
     raise ValueError(f"Install PostgreSQL {major} client tools. {name} must match the Docker server's major version.")
 
 
