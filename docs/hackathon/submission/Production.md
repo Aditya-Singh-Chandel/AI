@@ -4,10 +4,10 @@ Meera has ₹60, a prescription and three local quotes. DawaGhar lets her check 
 
 | Judge file | Running time or format |
 | --- | --- |
-| [Hinglish film](../submit/DawaGhar-Hinglish.mp4) | 4:28.38 |
-| [English film](../submit/DawaGhar-English.mp4) | 4:40.42 |
-| [Editable PowerPoint](../submit/DawaGhar.pptx) · [PDF](DawaGhar-submission.pdf) | Seven slides in the organizer’s order |
-| [हिन्दी प्रस्तुति](DawaGhar-Hindi.pptx) · [हिन्दी पीडीएफ](DawaGhar-Hindi.pdf) | सात स्लाइड |
+| [Final English film](../final/DawaGhar-English.mp4) | 4:55.625 |
+| [Final editable PowerPoint](../final/DawaGhar.pptx) · [PDF](DawaGhar-final.pdf) | Seven slides in the organizer’s order |
+| [हिन्दी प्रस्तुति](DawaGhar-final-Hindi.pptx) · [हिन्दी पीडीएफ](DawaGhar-final-Hindi.pdf) | सात स्लाइड |
+| [Alternate Hinglish film](../submit/DawaGhar-Hinglish.mp4) | 4:28.375 |
 
 ## Replay the purchase
 
@@ -20,6 +20,14 @@ For the connected case, start the following in the repository and open [the loop
 ```
 
 The connected case uses a disposable database. Catalogue comparison and shop quotes call the product API. OCR reads the synthetic paper, the trained local PII model processes its extracted text, and local Whisper transcribes the Hindi sample. The WhatsApp-format stock button calls the signed webhook and reads back the changed basket. Meta delivery to an external handset and a real purchase were outside this run. Offline mode replays the captured model outputs and recomputes the price and stock examples locally.
+
+### From the pharmacist’s shelf to another buyer
+
+At 3:59 in the English film, a pharmacist photographs a synthetic count card in the partner desk. The card records four Calpol 500 strips, 15 tablets each, at ₹36 per strip. Local Windows OCR split the row and read the price as `36. ee`. The pharmacist checked the catalogue reference `in:33928`, pack size, pack count and rupees against the card. An attempt to publish the unchecked row left the buyer’s stock state unconfirmed. [Original count card](../../../samples/synthetic-shelf-count.png) · [Captured fields and buyer states](shelf-publication.json)
+
+The pharmacist then checked the row and published. A separate citizen session refreshed the same product in PIN 226010 and saw the ₹36 offer and the pickup-hold button. The buyer screen was captured in a 390 px mobile browser emulation. This shop exercise used its own temporary database. Meera’s main basket compares offers for two medicines in a separate worked case.
+
+The primary-health-centre lookup opens the government facility list for paracetamol 500 mg tablets. It shows whom to ask about the required quantity. Only a dated shop or facility reply can establish current local stock. The downloadable brand index returned Calpol and its 15-tablet pack with networking disabled. [NHSRC facility list, page 7](https://nhsrcindia.org/sites/default/files/2021-03/Facility%20wise%20essential%20Medicine%2006%20July-16.pdf#page=7) · [Downloadable brand index](offline-brand-index.zip)
 
 ## What determines the price
 
@@ -36,7 +44,7 @@ The connected case uses a disposable database. Catalogue comparison and shop quo
 | --- | --- |
 | Outcome, 20% | Slide 2. Compare like-for-like quantities, baseline and updated one-shop totals, and the alternative with fare. Real pickup completion and quoted-versus-paid prices are the pilot outcomes. |
 | Technical execution, 20% | Slide 4. Trace a reviewed prescription into a five-field match, whole-pack price and ranked basket. Follow a signed shop reply through durable stock to a fresh quote. |
-| Working solution, 20% | Slides 2–4. The case includes editable prescription and voice input, offline search, positive and sold-out replies, holds, bills, batches, refill checks and the pharmacist’s restock draft. |
+| Working solution, 20% | Slides 2–4. Follow a checked shelf row from its photograph to a second buyer. The film also shows editable prescription and voice input, offline search, positive and sold-out replies, holds, bills, batches, refills and a restock draft. |
 | Innovation, 15% | Slide 3. Try a cheaper different strength, an ambiguous suffix, an extra fare, and a delivery that misses a refill deadline. Each changes the action a family can take. |
 | Scalability and production, 15% | Slide 5. Follow pharmacy enrolment, source review and reliable operation into district expansion. The pilot measures which workload actually needs investment. |
 | Responsible AI, 10% | Slides 6–7. Inspect a locally masked name and email, a preserved medicine strength, an unresolved handwritten line and a batch-specific historical bulletin. |
@@ -65,24 +73,26 @@ docker compose -p dawaghar-stock-probe -f docs/hackathon/submission/events/compo
 | Hinglish | English | Action |
 | --- | --- | --- |
 | 0:00 | 0:00 | Meera’s question |
-| 0:12 | 0:15 | Read the prescription |
-| 0:24 | 0:29 | Brand, salt and lowest confirmed price |
-| 0:49 | 0:57 | Speak a medicine name |
-| 1:02 | 1:13 | Unclear handwriting |
-| 1:13 | 1:25 | Private text |
-| 1:27 | 1:39 | Care and schemes |
-| 1:42 | 1:53 | Confirm pharmacy stock |
-| 1:55 | 2:08 | Total payable |
-| 2:10 | 2:24 | Printable price sheet |
-| 2:27 | 2:41 | Compare bottle sizes |
-| 2:42 | 2:55 | Strip and bill checks |
-| 2:57 | 3:11 | Batch quality alert |
-| 3:08 | 3:22 | Current medicines |
-| 3:20 | 3:35 | Refill deadline |
-| 3:28 | 3:43 | Shelf count and district reports |
-| 3:41 | 3:57 | How a price is calculated |
-| 3:54 | 4:11 | From pilot to production |
-| 4:15 | 4:29 | Meera’s purchase |
+| 0:12 | 0:13 | Read the prescription |
+| 0:24 | 0:27 | Brand, salt and lowest confirmed price |
+| 0:49 | 0:53 | Speak a medicine name |
+| 1:02 | 1:09 | Unclear handwriting |
+| 1:13 | 1:22 | Private text |
+| 1:27 | 1:35 | Care and schemes |
+| — | 1:50 | Check the primary health centre list |
+| 1:42 | 1:56 | Confirm pharmacy stock |
+| 1:55 | 2:10 | Total payable |
+| 2:10 | 2:27 | Printable price sheet |
+| 2:27 | 2:43 | Compare bottle sizes |
+| 2:42 | 2:57 | Strip and bill checks |
+| 2:57 | 3:14 | Batch quality alert |
+| 3:08 | 3:25 | Current medicines |
+| 3:20 | 3:37 | Refill deadline |
+| 3:28 | 3:45 | Shelf count and district reports |
+| — | 3:59 | From a shelf photo to a buyer’s phone |
+| 3:41 | 4:11 | How a price is calculated |
+| 3:54 | 4:25 | From pilot to production |
+| 4:15 | 4:44 | Meera’s purchase |
 
 ## Dated evidence
 
@@ -99,7 +109,8 @@ docker compose -p dawaghar-stock-probe -f docs/hackathon/submission/events/compo
 | --- | --- |
 | `python tests/verify.py --papers .local/handwriting-papers` | 113 product tests, seven acceptance tests, 144/144 synthetic basket cases and 18 browser suites passed. The layout suite checked 120 bilingual views. Live PIB and cloud OCR were skipped in this run. Local handwriting recovered 0/3 annotated names, 0/4 strengths and 0/3 forms, including with contrast enhancement. |
 | `node tests/browser/check-submission-case.mjs` | Both the extracted offline ZIP and the connected case passed with Hindi first at 390 px. The checks cover same-salt pricing, the stock ceiling, failed lookup, corrected voice input, the counter workflows and persisted watches and restocks. The Indian brand index also returned results offline. Set `DAWAGHAR_SUBMISSION_URL` to the local case URL to run both paths. |
-| `python tests/verify_submission.py --ffmpeg PATH_TO_FFMPEG` | Decoded all 6,441 Hinglish and 6,730 English 1080p frames, both stereo performances, and 41 English and Hindi subtitle cues per cut. Each film has 19 chapters. The English and Hindi decks and both PDFs passed. The separate recording kit produced new films with identical picture and subtitle packets and chapter times. |
+| `python tests/verify_shelf_publication.py` | The pharmacist’s unchecked row stayed unpublished in a new database. After checking four strips of 15 at ₹36 each, the pharmacist published the observation. Both the existing buyer and another fresh mobile session received the offer for `in:33928` and could request a hold. |
+| `python tests/verify_submission.py --ffmpeg PATH_TO_FFMPEG` | The final English film has 7,095 HD frames, 44 captions in each language and 21 chapters. The Hinglish cut has 6,441 frames, 41 captions per track and 19 chapters. Verification decodes every frame and the stereo performances. It checks the PowerPoints, PDFs, and whether a replacement voice preserves the original picture, subtitles and chapter times. |
 | `python tests/verify_submission_events.py` | The two independent event readers and duplicate replay passed on a disposable Kafka broker. A failed outbox insert also preserved the last committed stock observation. |
 
-The measured final loudness was −16.4 LUFS for Hinglish and −16.6 LUFS for English. Peak levels were −1.1 and −1.3 dBTP respectively. The films use generated narration, the product’s Hindi sample and an original instrumental score.
+The measured programme loudness was −16.4 LUFS on both films. True peak was −1.2 dBTP on English and −1.1 dBTP on Hinglish. The films use generated narration, the product’s Hindi sample and an original instrumental score. The optional [team recording guide](../voiceover/README.md) supplies separate timed scripts for both cuts.

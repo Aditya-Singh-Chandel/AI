@@ -1,0 +1,40 @@
+{
+  "scenario": "Fictional pharmacist and buyer in an isolated local database. All states were read through the product interfaces.",
+  "card": "../../../samples/synthetic-shelf-count.png",
+  "product": "Calpol 500mg Tablet",
+  "reference": "in:33928",
+  "pin": "226010",
+  "ocr": [
+    "GOMTI CARE",
+    "Calpol 500 mg Tablet",
+    "SYNTHETIC SHELF CARD",
+    "Reference",
+    "in: 33928",
+    "Units/ strip",
+    "15",
+    "Strips on shelf",
+    "4",
+    "Rs/ strip",
+    "36. ee",
+    "Counted by hand / 09 December 2026"
+  ],
+  "autofilled_fields_on_selected_ocr_fragment": {
+    "reference": "",
+    "units_per_pack": "",
+    "available_packs": "",
+    "rupees_per_pack": ""
+  },
+  "pharmacist_reviewed": {
+    "reference": "in:33928",
+    "units_per_pack": 15,
+    "available_packs": 4,
+    "price_paise_per_pack": 3600
+  },
+  "before": "unconfirmed",
+  "unchecked": "unconfirmed",
+  "after": "available",
+  "paise": 3600,
+  "contexts": 2,
+  "buyerViewport": 390,
+  "display": "Chromium mobile emulation"
+}

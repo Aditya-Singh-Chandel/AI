@@ -1,0 +1,13 @@
+{
+  "replace": {
+    "opening/0": ["Meera has sixty rupees for two medicines. A strip costs thirty-six. The catalogue has enough tablets for thirteen rupees twelve.", "मीरा के पास दो दवाओं के लिए ₹60 हैं। एक स्ट्रिप ₹36 की है। सूची में पूरी मात्रा ₹13.12 की है।"],
+    "opening/1": ["But is it the same medicine? And which shop has it? Let's check her prescription.", "क्या दवा वही है? किस दुकान पर मिलेगी? चलिए मीरा का पर्चा देखते हैं।"],
+    "composition/1": ["Code twenty-three matches the ingredients, strength, unit, form and release. The six-fifty tablet is a different strength. It drops out.", "कोड 23 में घटक, ताकत, इकाई, रूप और रिलीज़ मेल खाते हैं। 650 मिग्रा की ताकत अलग है। उसे तुलना से हटाया जाता है।"],
+    "trip/1": ["That shop reply brings the one-shop quote from seventy-six to fifty-six. Four rupees left. Meera puts both medicines on hold before she goes.", "दुकान के जवाब से एक जगह पूरे पर्चे का दाम ₹76 से ₹56 हुआ। ₹4 बचे। निकलने से पहले मीरा दोनों दवाएँ रखवा लेती हैं।"],
+    "close/0": ["The same two medicines, twenty rupees below the first complete quote. Meera knows which counter confirmed the price.", "उन्हीं दो दवाओं पर पहले पूरे भाव से ₹20 की बचत। मीरा जानती हैं कि किस दुकान ने भाव की पुष्टि की।"]
+  },
+  "insert": [
+    {"after":"context", "id":"facility", "chapter":"Check the primary health centre list", "lines":[["The primary health centre list includes this tablet. Meera can call to check today's stock.", "प्राथमिक स्वास्थ्य केंद्र की सूची में यह गोली है। आज का स्टॉक जानने के लिए मीरा फ़ोन कर सकती हैं।"]]},
+    {"after":"restock", "id":"publication", "chapter":"From a shelf photo to a buyer’s phone", "lines":[["Here the pharmacist scans a shelf card. Four strips, thirty-six rupees each. She checks the row and publishes it.", "फ़ार्मासिस्ट शेल्फ की पर्ची स्कैन करती हैं। चार स्ट्रिप, हर एक ₹36। पंक्ति जाँचकर स्टॉक प्रकाशित करती हैं।"],["On a separate phone, the same Calpol strip now shows up at thirty-six rupees.", "दूसरे फ़ोन पर उसी कैलपोल स्ट्रिप का पुष्ट भाव अब ₹36 दिखता है।"]]}
+  ]
+}

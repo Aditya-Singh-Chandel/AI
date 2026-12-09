@@ -5,7 +5,7 @@ Both judge cuts already have a complete narration. Choose one picture edit befor
 | Picture edit | Full recording length | Script | Built-in phone query |
 | --- | --- | --- | --- |
 | [Hinglish film](../submit/DawaGhar-Hinglish.mp4) | 4:28.38 | [Roman Hinglish script](Hinglish-script.md) | 0:52.64–0:55.89 |
-| [English film](../submit/DawaGhar-English.mp4) | 4:40.42 | [English script](English-script.md) | 1:01.17–1:04.42 |
+| [English film](../final/DawaGhar-English.mp4) | 4:55.625 | [English script](English-script.md) | 0:57.69–1:00.95 |
 
 ## Record
 

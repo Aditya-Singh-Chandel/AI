@@ -19,6 +19,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "docs/hackathon/submission"
 SUBMIT = PACKAGE.parent / "submit"
+FINAL = PACKAGE.parent / "final"
 TEAM = PACKAGE.parent / "voiceover"
 NS = {"a": "http://schemas.openxmlformats.org/drawingml/2006/main"}
 
@@ -110,6 +111,15 @@ def verify_deck(slides_file, pdf_file, sections, hindi=False):
             texts = [node.text for node in raw.findall(".//a:t", NS)]
             assert section in texts and "GUIDE" not in texts
             assert not re.search(r"voiceover\.py|replace (the |your )?narration|caption timing", " ".join(texts), re.I)
+            body = " ".join(texts)
+            if i == 2:
+                for price in ("₹13.12", "₹76", "₹60", "₹56", "₹20", "26.3%"):
+                    assert price in body, (slides_file, price)
+            if i == 3:
+                assert len(raw.findall(".//{http://schemas.openxmlformats.org/presentationml/2006/main}pic")) >= 2
+            if i == 6:
+                for field in ("36. ee", "₹36.00", "<PERSON>", "<EMAIL_ADDRESS>"):
+                    assert field in body, (slides_file, field)
             if i == 5 and not hindi:
                 slide_text = " ".join(texts).casefold()
                 for key in ("pilot", "price", "pickup", "cost", "queue", "replay"):
@@ -130,8 +140,24 @@ def verify_deck(slides_file, pdf_file, sections, hindi=False):
             assert abs(p.rect.width / p.rect.height - 16/9) < .002
 
 
+def english_script(original):
+    edit = json.loads((PACKAGE / "english-edit.json").read_text(encoding="utf8"))
+    script = []
+    for scene in original:
+        lines = []
+        for index, row in enumerate(scene["lines"]):
+            replacement = edit["replace"].get(f"{scene['id']}/{index}")
+            lines.append([row[0], *replacement, row[3]] if replacement else row)
+        script.append({"id": scene["id"], "lines": lines})
+        for addition in edit["insert"]:
+            if addition["after"] == scene["id"]:
+                script.append({"id": addition["id"], "lines": [["", en, hi, ""] for en, hi in addition["lines"]]})
+    return script
+
+
 def verify_cut(language, script):
-    film = SUBMIT / f"DawaGhar-{language.capitalize()}.mp4"
+    english = language == "english"
+    film = (FINAL if english else SUBMIT) / f"DawaGhar-{language.capitalize()}.mp4"
     with av.open(str(film)) as media:
         video = media.streams.video[0]
         assert (video.codec_context.name, video.width, video.height) == ("h264", 1920, 1080)
@@ -141,20 +167,25 @@ def verify_cut(language, script):
         duration = media.duration / av.time_base
         assert 180 <= duration <= 300
         chapters = media.chapters()
-        assert len(chapters) == len(script) == 19 and chapters[0]["start"] == 0
+        assert len(chapters) == len(script) == (21 if english else 19) and chapters[0]["start"] == 0
         assert all(c["metadata"].get("title") and c["start"] < c["end"] for c in chapters)
         assert all(a["end"] == b["start"] for a, b in zip(chapters, chapters[1:]))
         assert abs(chapters[-1]["end"] * float(chapters[-1]["time_base"]) - duration) < .1
         assert "lowest confirmed price" in chapters[2]["metadata"]["title"]
         assert "production" in chapters[-2]["metadata"]["title"]
         assert chapters[-1]["metadata"]["title"] == "Meera’s purchase"
+        if english:
+            titles = [chapter["metadata"]["title"] for chapter in chapters]
+            assert titles[titles.index("Care and schemes")+1] == "Check the primary health centre list"
+            assert titles[titles.index("Shelf count and district reports")+1] == "From a shelf photo to a buyer’s phone"
         video.thread_type = "AUTO"
         video.codec_context.thread_count = 4
         count = sum(1 for _ in media.decode(video=0))
+        assert count == (7095 if english else 6441)
         assert abs(count / 24 - duration) <= .1
     samples = verify_audio(film, 0, duration, (TEAM / f"{language}.en.srt").read_text(encoding="utf-8-sig"))
     all_lines = [line for scene in script for line in scene["lines"]]
-    assert len(all_lines) == 39
+    assert len(all_lines) == (42 if english else 39)
     assert not re.search(r"voiceover\.py|caption timing|replace (?:the |your )?narration|record your (?:own|team) voice",
                          " ".join(text for line in all_lines for text in line), re.I)
     voice_scene = next(scene for scene in script if scene["id"] == "voice")
@@ -162,7 +193,7 @@ def verify_cut(language, script):
     for track_index, (caption_language, index) in enumerate((("en", 1), ("hi", 2))):
         text = (TEAM / f"{language}.{caption_language}.srt").read_text(encoding="utf-8-sig")
         blocks = text.strip().split("\n\n")
-        assert len(blocks) == 41
+        assert len(blocks) == len(all_lines) + 2
         with av.open(str(film)) as media:
             embedded = []
             stream = media.streams.subtitles[track_index]
@@ -184,9 +215,9 @@ def verify_cut(language, script):
             assert caption == packed[2] and abs(packed[0]-start) < .006 and abs(packed[1]-end) < .006
             previous_end = end
     team_script = (TEAM / f"{language.capitalize()}-script.md").read_text("utf8")
-    assert len(re.findall(r"^\*\*\d+:\d{2}\.\d{2}–\d+:\d{2}\.\d{2}\*\*", team_script, re.M)) == 40
+    assert len(re.findall(r"^\*\*\d+:\d{2}\.\d{2}–\d+:\d{2}\.\d{2}\*\*", team_script, re.M)) == len(all_lines) + 1
     assert "Leave " in team_script and "phone recording" in team_script
-    print(f"{language}: {count} HD frames, {samples} stereo samples, 41 timed subtitles in each language and 19 chapters across {duration:.3f}s.", flush=True)
+    print(f"{language}: {count} HD frames, {samples} stereo samples, {len(blocks)} timed subtitles in each language and {len(chapters)} chapters across {duration:.3f}s.", flush=True)
     return film, duration
 
 
@@ -207,16 +238,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ffmpeg", type=Path, help="Exercise both team voice replacement workflows.")
     args = parser.parse_args()
-    assert {p.name for p in SUBMIT.iterdir() if not p.name.startswith("~$")} == {
-        "DawaGhar-English.mp4", "DawaGhar-Hinglish.mp4", "DawaGhar.pptx"}
+    assert {p.name for p in FINAL.iterdir() if not p.name.startswith("~$")} == {"DawaGhar-English.mp4", "DawaGhar.pptx"}
     script = json.loads((PACKAGE / "narration.json").read_text(encoding="utf8"))
-    cuts = {language: verify_cut(language, script) for language in ("hinglish", "english")}
+    cuts = {"hinglish": verify_cut("hinglish", script), "english": verify_cut("english", english_script(script))}
     assert abs(cuts["hinglish"][1]-cuts["english"][1]) > 1
     sections = ["DawaGhar", "Use case and outcome", "Innovation and differentiation",
                 "Architecture and AI features", "Scalability and path to production",
                 "Responsible AI", "Limitations and challenges"]
-    verify_deck(SUBMIT / "DawaGhar.pptx", PACKAGE / "DawaGhar-submission.pdf", sections)
-    verify_deck(PACKAGE / "DawaGhar-Hindi.pptx", PACKAGE / "DawaGhar-Hindi.pdf",
+    verify_deck(FINAL / "DawaGhar.pptx", PACKAGE / "DawaGhar-final.pdf", sections)
+    verify_deck(PACKAGE / "DawaGhar-final-Hindi.pptx", PACKAGE / "DawaGhar-final-Hindi.pdf",
                 ["दवाघर", "उपयोग और नतीजा", "क्या अलग है", "तकनीक और एआई", "वास्तविक सेवा तक का रास्ता",
                  "जवाबदेह एआई", "सीमाएँ और चुनौतियाँ"], hindi=True)
     verify_archive(PACKAGE / "DawaGhar-demo-kit.zip", PACKAGE, {"START-HERE.txt", "DawaGhar-demo.html",

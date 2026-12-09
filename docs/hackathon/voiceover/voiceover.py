@@ -34,7 +34,8 @@ def main():
     if not args.ffmpeg:
         parser.error("Install FFmpeg or provide its executable with --ffmpeg.")
     name = f"DawaGhar-{args.language.capitalize()}.mp4"
-    movie = args.film or HERE.parent / "submit" / name
+    film_folder = "final" if args.language == "english" else "submit"
+    movie = args.film or HERE.parent / film_folder / name
     if not args.film and not movie.is_file():
         movie = HERE / name
     bed = args.bed or HERE / f"{args.language}-bed.m4a"
